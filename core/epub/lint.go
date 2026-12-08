@@ -44,10 +44,7 @@ func Lint(book *model.Book) []Issue {
 		l.blocks(b.Title)
 		l.blocks(b.Epigraph)
 		if b.Image != nil {
-			l.used[b.Image.Href] = true
-			if !l.binaries[b.Image.Href] {
-				l.missing[b.Image.Href] = true
-			}
+			l.image(b.Image)
 		}
 		for _, s := range b.Sections {
 			total += l.walkSection(s, true)
@@ -133,6 +130,14 @@ func (l *lintState) id(id string) {
 	l.ids[id] = true
 }
 
+// image records an image reference as used and flags a missing binary.
+func (l *lintState) image(img *model.Image) {
+	l.used[img.Href] = true
+	if !l.binaries[img.Href] {
+		l.missing[img.Href] = true
+	}
+}
+
 // walkSection records one section and its subtree, returning the number of
 // sections visited.
 func (l *lintState) walkSection(s *model.Section, top bool) int {
@@ -145,6 +150,13 @@ func (l *lintState) walkSection(s *model.Section, top bool) int {
 		l.empty++
 	}
 	l.blocks(s.Title)
+	for _, ep := range s.Epigraphs {
+		l.blocks(ep)
+	}
+	l.blocks(s.Annotation)
+	if s.Image != nil {
+		l.image(s.Image)
+	}
 	l.blocks(s.Content)
 	for _, c := range s.Children {
 		total += l.walkSection(c, false)
@@ -187,10 +199,7 @@ func (l *lintState) blocks(bs []model.Block) {
 				}
 			}
 		case *model.Image:
-			l.used[n.Href] = true
-			if !l.binaries[n.Href] {
-				l.missing[n.Href] = true
-			}
+			l.image(n)
 		}
 	}
 }
