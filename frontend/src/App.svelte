@@ -1,7 +1,15 @@
 <script lang="ts">
   import { Open, Reload, Export, PreviewInfo, PreviewPage, CoverInfo, GenerateCover, ApplyCover, ClearCover, GetMetadata, SetMetadata, CleanTitleTags, GetCoverPlate, SetCoverPlate, Version, CheckEPUB } from "../wailsjs/go/main/App";
-  import type { main, epubcheck } from "../wailsjs/go/models";
-  import { onMount } from "svelte";
+  import type { main } from "../wailsjs/go/models";
+  import { onDestroy, onMount } from "svelte";
+  import { EventsOff, EventsOn } from "../wailsjs/runtime/runtime";
+
+  // Event payloads are not part of the generated bindings, so the EPUBCheck
+  // report shape is declared here (mirrors epubcheck.Report in Go).
+  type CheckIssue = { severity: string; id: string; message: string; path: string; line: number; column: number };
+  type CheckReport = {
+    version: string; file: string; fatal: number; error: number; warning: number; usage: number; issues: CheckIssue[];
+  };
 
   let result: main.LoadResult | null = null;
   let enabled = new Set<string>();
@@ -27,29 +35,42 @@
   let appVersion = "";
 
   let checkBusy = false;
-  let check: epubcheck.Report | null = null;
+  let check: CheckReport | null = null;
   let checkError = "";
 
   async function runEpubcheck() {
-    checkBusy = true;
     checkError = "";
     check = null;
     try {
-      const r = await CheckEPUB("");
-      if (r) check = r;
+      // CheckEPUB returns the chosen path at once; the report arrives as an
+      // event so the window stays responsive during the run.
+      const path = await CheckEPUB("");
+      if (!path) return; // cancelled
+      checkBusy = true;
     } catch (e) {
       checkError = String(e);
-    } finally {
       checkBusy = false;
     }
   }
 
   onMount(async () => {
+    EventsOn("epubcheck:done", (rep: CheckReport) => {
+      check = rep;
+      checkBusy = false;
+    });
+    EventsOn("epubcheck:failed", (msg: string) => {
+      checkError = String(msg);
+      checkBusy = false;
+    });
     try {
       appVersion = await Version();
     } catch (e) {
       // non-critical: leave appVersion empty
     }
+  });
+
+  onDestroy(() => {
+    EventsOff("epubcheck:done", "epubcheck:failed");
   });
 
   async function showMeta() {
@@ -203,6 +224,8 @@
         previewJumpInput = "";
         previewToc = [];
         previewMode = "toc";
+        check = null;
+        checkError = "";
 
         // подгрузить данные активной вкладки под новую книгу
         if (view === "meta") await showMeta();
