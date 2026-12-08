@@ -6,6 +6,10 @@ export function ApplyCover() {
   return window['go']['main']['App']['ApplyCover']();
 }
 
+export function CheckEPUB(arg1) {
+  return window['go']['main']['App']['CheckEPUB'](arg1);
+}
+
 export function CleanTitleTags(arg1) {
   return window['go']['main']['App']['CleanTitleTags'](arg1);
 }

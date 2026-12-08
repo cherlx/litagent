@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Open, Reload, Export, PreviewInfo, PreviewPage, SearchPreview, CoverInfo, GenerateCover, ApplyCover, ClearCover, GetMetadata, SetMetadata, CleanTitleTags, GetCoverPlate, SetCoverPlate, Version } from "../wailsjs/go/main/App";
+  import { Open, Reload, Export, PreviewInfo, PreviewPage, SearchPreview, CoverInfo, GenerateCover, ApplyCover, ClearCover, GetMetadata, SetMetadata, CleanTitleTags, GetCoverPlate, SetCoverPlate, Version, CheckEPUB } from "../wailsjs/go/main/App";
   import { main } from "../wailsjs/go/models";
   import { onMount } from "svelte";
 
@@ -28,6 +28,24 @@
 
   let meta: main.MetaEdit | null = null;
   let appVersion = "";
+
+  let checkBusy = false;
+  let check: main.Report | null = null;
+  let checkError = "";
+
+  async function runEpubcheck() {
+    checkBusy = true;
+    checkError = "";
+    check = null;
+    try {
+      const r = await CheckEPUB("");
+      if (r) check = r;
+    } catch (e) {
+      checkError = String(e);
+    } finally {
+      checkBusy = false;
+    }
+  }
 
   onMount(async () => {
     try {
@@ -289,6 +307,9 @@
     <div class="brand">litagent {#if appVersion}<span class="ver">{appVersion}</span>{/if}</div>
     <button on:click={openFile} disabled={loading}>Открыть FB2/EPUB…</button>
     <button on:click={exportEpub} disabled={loading || !result}>Собрать EPUB…</button>
+    <button on:click={runEpubcheck} disabled={checkBusy} title="Проверить EPUB официальным валидатором EPUBCheck 5.3.0">
+      {checkBusy ? "Проверка…" : "Проверить EPUB…"}
+    </button>
     {#if result}
       <span class="tabs">
         <button class:tab-active={view === "findings"} on:click={() => (view = "findings")}>Правки</button>
@@ -304,6 +325,29 @@
   </div>
   {#if result}<div class="file" title={result.name}>{result.name}</div>{/if}
 </header>
+
+{#if checkError}
+  <div class="warnings">
+    <b>EPUBCheck недоступен:</b> {checkError}
+  </div>
+{/if}
+
+{#if check}
+  <div class="warnings">
+    <b>EPUBCheck {check.version}:</b>
+    {check.fatal} fatal, {check.error} ошибок, {check.warning} предупреждений, {check.usage} замечаний
+    {#if check.issues.length > 0}
+      <ul>
+        {#each check.issues.slice(0, 50) as issue}
+          <li>[{issue.severity}] {issue.id}: {issue.message}{#if issue.path} — {issue.path}{#if issue.line} ({issue.line}){/if}{/if}</li>
+        {/each}
+      </ul>
+      {#if check.issues.length > 50}
+        <div>Показаны первые 50 из {check.issues.length}.</div>
+      {/if}
+    {/if}
+  </div>
+{/if}
 
 {#if !result}
   <div class="empty">

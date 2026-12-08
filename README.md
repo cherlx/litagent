@@ -152,6 +152,26 @@ go build -o litagent-cli ./cmd/cli
 litagent-cli книга.fb2 [книга.epub]
 ```
 
+### Проверка EPUB (EPUBCheck)
+
+Полная проверка официальным валидатором **EPUBCheck 5.3.0** — кнопка
+«Проверить EPUB…». Есть две сборки:
+
+```bash
+# lite: ~18 МБ, проверка работает, если в системе есть Java и epubcheck.jar
+wails build
+
+# full: ~85 МБ, JRE и EPUBCheck вшиты в exe, Java не нужна
+powershell -ExecutionPolicy Bypass -File scripts/prepare-epubcheck-runtime.ps1
+wails build -tags epubcheck
+```
+
+lite ищет `java` в PATH и `epubcheck.jar` по пути из `LITAGENT_EPUBCHECK`
+или в `tools/epubcheck/` рядом с exe. Без них кнопка сообщает, что проверка
+недоступна; сборка книги при этом работает как обычно.
+Runtime собирается из JDK через `jlink` и не хранится в репозитории.
+Лицензии вшитых компонентов — в [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).
+
 ---
 
 <details>
