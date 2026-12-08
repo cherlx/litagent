@@ -92,7 +92,8 @@ export namespace main {
 	    findings: FindingView[];
 	    total: number;
 	    truncated: boolean;
-	
+	    guardRejected: number;
+
 	    static createFrom(source: any = {}) {
 	        return new LoadResult(source);
 	    }
@@ -106,6 +107,7 @@ export namespace main {
 	        this.findings = this.convertValues(source["findings"], FindingView);
 	        this.total = source["total"];
 	        this.truncated = source["truncated"];
+	        this.guardRejected = source["guardRejected"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

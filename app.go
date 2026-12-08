@@ -88,6 +88,10 @@ type LoadResult struct {
 	Findings  []FindingView `json:"findings"`
 	Total     int           `json:"total"`
 	Truncated bool          `json:"truncated"`
+
+	// GuardRejected counts text runs a guarded rule tried to damage and the
+	// guard reverted (DESIGN §4.5).
+	GuardRejected int `json:"guardRejected"`
 }
 
 // perRuleCap limits how many example findings of each rule are sent to the UI.
@@ -339,10 +343,10 @@ func (a *App) run(enabled []string) (*LoadResult, error) {
 	a.previewPages = buildPreviewPages(book)
 	a.mu.Unlock()
 
-	return buildResult(path, book, findings, enabledSet), nil
+	return buildResult(path, book, findings, enabledSet, eng.GuardRejected()), nil
 }
 
-func buildResult(path string, book *model.Book, findings []rules.Finding, enabled map[string]bool) *LoadResult {
+func buildResult(path string, book *model.Book, findings []rules.Finding, enabled map[string]bool, guardRejected int) *LoadResult {
 	counts := make(map[string]int)
 	for _, f := range findings {
 		counts[f.RuleID]++
@@ -380,13 +384,14 @@ func buildResult(path string, book *model.Book, findings []rules.Finding, enable
 	}
 
 	return &LoadResult{
-		Path:      path,
-		Name:      filepath.Base(path),
-		Meta:      metaInfo(book),
-		Rules:     stats,
-		Findings:  views,
-		Total:     len(findings),
-		Truncated: len(findings) > len(views),
+		Path:          path,
+		Name:          filepath.Base(path),
+		Meta:          metaInfo(book),
+		Rules:         stats,
+		Findings:      views,
+		Total:         len(findings),
+		Truncated:     len(findings) > len(views),
+		GuardRejected: guardRejected,
 	}
 }
 
