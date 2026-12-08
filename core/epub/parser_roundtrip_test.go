@@ -358,6 +358,15 @@ func TestParseRoundTrip(t *testing.T) {
 	if !strings.Contains(notes, `epub:type="footnote"`) || !strings.Contains(notes, `id="n1"`) {
 		t.Errorf("footnote aside lost:\n%s", notes)
 	}
+	if !strings.Contains(chap, `id="noteref-1"`) {
+		t.Errorf("noteref anchor missing:\n%s", chap)
+	}
+	if n := strings.Count(notes, `class="backlink"`); n != 1 {
+		t.Errorf("backlink count = %d, want 1 (must not accumulate):\n%s", n, notes)
+	}
+	if !strings.Contains(notes, `#noteref-1`) {
+		t.Errorf("backlink does not point at the reference:\n%s", notes)
+	}
 	if !strings.Contains(chap, `слово <em>курсив</em>`) {
 		t.Errorf("inline emphasis or space around it lost:\n%s", chap)
 	}

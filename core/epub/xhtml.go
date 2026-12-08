@@ -60,6 +60,10 @@ func (r *renderer) renderNotes(secs []*model.Section) {
 			r.w.WriteString("</p>\n")
 		}
 		r.renderBlocks(n.Content)
+		if back, ok := r.pl.noteBack[frag]; ok {
+			href := relHref(r.file, back.file, back.id)
+			r.w.WriteString(`<p class="backlink"><a href="` + escAttr(href) + `">↩</a></p>` + "\n")
+		}
 		r.w.WriteString("</aside>\n")
 	}
 }
@@ -289,6 +293,9 @@ func (r *renderer) renderInlines(in []model.Inline) {
 			r.w.WriteString(`<a href="` + escAttr(href) + `"`)
 			if n.Note {
 				r.w.WriteString(` epub:type="noteref"`)
+			}
+			if id := r.pl.noterefFrag[n]; id != "" {
+				r.w.WriteString(` id="` + escAttr(id) + `"`)
 			}
 			r.w.WriteString(">")
 			r.renderInlines(n.Children)
