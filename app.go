@@ -107,28 +107,46 @@ type LoadResult struct {
 // every rule with findings is represented, so clicking any rule shows examples.
 const perRuleCap = 200
 
-// CheckEPUB validates an EPUB with the official EPUBCheck (5.3.0). An empty
-// path opens a file picker. The validator is optional: without a Java runtime
-// and epubcheck.jar the call returns ErrUnavailable and the UI hides it.
-func (a *App) CheckEPUB(path string) (*epubcheck.Report, error) {
+// Event names used to deliver an asynchronous EPUBCheck run to the UI.
+const (
+	eventCheckDone   = "epubcheck:done"
+	eventCheckFailed = "epubcheck:failed"
+)
+
+// CheckEPUB starts validating an EPUB with the official EPUBCheck (5.3.0) and
+// returns the file path at once ("" when the picker was cancelled); the report
+// arrives later on eventCheckDone and a run failure on eventCheckFailed. The
+// validation runs off the UI thread, so unpacking the bundled JRE or checking a
+// large book does not freeze the window. An empty path opens a file picker. The
+// validator is optional: without a Java runtime and epubcheck.jar Locate returns
+// ErrUnavailable and the UI reports it.
+func (a *App) CheckEPUB(path string) (string, error) {
 	if path == "" {
 		p, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
 			Title:   "Проверить EPUB",
 			Filters: []runtime.FileFilter{{DisplayName: "EPUB файлы (*.epub)", Pattern: "*.epub"}},
 		})
 		if err != nil {
-			return nil, err
+			return "", err
 		}
 		if p == "" {
-			return nil, nil // cancelled
+			return "", nil // cancelled
 		}
 		path = p
 	}
 	runner, err := epubcheck.Locate()
 	if err != nil {
-		return nil, err
+		return path, err
 	}
-	return epubcheck.Run(runner.Java, runner.Jar, path, 120*time.Second)
+	go func() {
+		rep, err := epubcheck.Run(runner.Java, runner.Jar, path, 120*time.Second)
+		if err != nil {
+			runtime.EventsEmit(a.ctx, eventCheckFailed, err.Error())
+			return
+		}
+		runtime.EventsEmit(a.ctx, eventCheckDone, rep)
+	}()
+	return path, nil
 }
 
 // --- bound methods ---------------------------------------------------------
