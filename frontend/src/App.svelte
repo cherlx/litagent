@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Open, Reload, Export, PreviewInfo, PreviewPage, SearchPreview, CoverInfo, GenerateCover, ApplyCover, ClearCover, GetMetadata, SetMetadata, CleanTitleTags, GetHyphenation, SetHyphenation, GetCoverPlate, SetCoverPlate, Version } from "../wailsjs/go/main/App";
+  import { Open, Reload, Export, PreviewInfo, PreviewPage, SearchPreview, CoverInfo, GenerateCover, ApplyCover, ClearCover, GetMetadata, SetMetadata, CleanTitleTags, GetCoverPlate, SetCoverPlate, Version } from "../wailsjs/go/main/App";
   import { main } from "../wailsjs/go/models";
   import { onMount } from "svelte";
 
@@ -27,30 +27,15 @@
   let plateEnabled = true;
 
   let meta: main.MetaEdit | null = null;
-  let allowHyphenation = false;
   let appVersion = "";
 
   onMount(async () => {
-    try {
-      allowHyphenation = await GetHyphenation();
-    } catch (e) {
-      errorMsg = String(e);
-    }
     try {
       appVersion = await Version();
     } catch (e) {
       // non-critical: leave appVersion empty
     }
   });
-
-  async function toggleHyphenation() {
-    allowHyphenation = !allowHyphenation;
-    try {
-      await SetHyphenation(allowHyphenation);
-    } catch (e) {
-      errorMsg = String(e);
-    }
-  }
 
   async function showMeta() {
     view = "meta";
@@ -426,12 +411,8 @@
       <section class="meta-tab">
         {#if meta}
           <div class="meta-hint">
-            Правки применяются при «Собрать EPUB». Серию оставьте пустой, чтобы её не было в списке Kindle.
+            Правки применяются при «Собрать EPUB». Серию оставьте пустой, чтобы её не было в списке читалки.
           </div>
-          <label class="apply-toggle" title="Если выключено, ридер сам не переносит слова по слогам (безопаснее для Kindle)">
-            <input type="checkbox" checked={allowHyphenation} on:change={toggleHyphenation} />
-            Разрешить переносы слов в ридере
-          </label>
           <div class="form">
             <label class="wide">
               <span>Название</span>

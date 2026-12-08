@@ -732,7 +732,11 @@ func (p *xhtmlParser) parseBlockElement(e xml.StartElement, st *sectionState) {
 	case name == "blockquote":
 		holder := &model.Section{}
 		p.parseSectionInto(&sectionState{sec: holder}, "blockquote")
-		st.sec.Content = append(st.sec.Content, &model.Cite{Content: holder.Content})
+		if hasClass(e, "epigraph") {
+			st.sec.Content = append(st.sec.Content, &model.Epigraph{Content: holder.Content})
+		} else {
+			st.sec.Content = append(st.sec.Content, &model.Cite{Content: holder.Content})
+		}
 	case name == "table":
 		st.sec.Content = append(st.sec.Content, p.parseTable(e))
 	case name == "img":

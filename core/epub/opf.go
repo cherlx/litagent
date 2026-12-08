@@ -21,38 +21,6 @@ const containerXML = `<?xml version="1.0" encoding="utf-8"?>
 </container>
 `
 
-// kindleCSS returns a minimal, Kindle-safe stylesheet (DESIGN.md §3.8). Unless
-// allowHyphenation is set, it also turns off the reader's own hyphenation
-// engine, which otherwise breaks words mid-syllable on some Kindle firmwares.
-func kindleCSS(allowHyphenation bool) string {
-	bodyRule := `body { margin: 0 5%; line-height: 1.4; }`
-	if !allowHyphenation {
-		bodyRule = `body { margin: 0 5%; line-height: 1.4; -webkit-hyphens: none; -epub-hyphens: none; hyphens: none; adobe-hyphenate: none; }`
-	}
-	return bodyRule + "\n" + kindleCSSRest
-}
-
-const kindleCSSRest = `p { margin: 0; text-indent: 1.2em; text-align: justify; }
-h1, h2, h3, h4, h5, h6 { text-align: center; text-indent: 0; margin: 1em 0 0.6em; page-break-before: auto; }
-h1 { page-break-before: always; }
-.subtitle { text-indent: 0; text-align: center; font-weight: bold; margin: 0.8em 0; }
-.empty-line { height: 1em; }
-.epigraph { margin: 1em 2em 1em 30%; font-style: italic; }
-.cite { margin: 1em 2em; }
-.annotation { margin: 1em 2em; font-size: 0.95em; }
-.text-author { text-indent: 0; text-align: right; font-style: italic; margin-top: 0.3em; }
-.poem { margin: 1em 1.5em; }
-.stanza { margin: 0 0 0.8em; }
-.v { text-indent: 0; text-align: left; }
-.note-title { text-indent: 0; font-weight: bold; }
-.image { text-align: center; text-indent: 0; margin: 1em 0; }
-.image img, img.inline { max-width: 100%; }
-.cover { text-align: center; margin: 0; padding: 0; }
-.cover img { max-width: 100%; height: 100%; }
-table { border-collapse: collapse; margin: 1em 0; }
-td, th { border: 1px solid #888; padding: 0.2em 0.5em; }
-`
-
 // lang returns the book language for xml:lang, defaulting to "ru".
 func (b *builder) lang() string {
 	if l := strings.TrimSpace(b.book.Meta.Lang); l != "" {
@@ -193,7 +161,6 @@ func (b *builder) renderOPF(pl *plan) string {
 	w.WriteString("  <manifest>\n")
 	w.WriteString(`    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>` + "\n")
 	w.WriteString(`    <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>` + "\n")
-	w.WriteString(`    <item id="css" href="style.css" media-type="text/css"/>` + "\n")
 	for _, d := range pl.docs {
 		w.WriteString(`    <item id="` + d.id + `" href="` + d.file + `" media-type="application/xhtml+xml"/>` + "\n")
 	}
