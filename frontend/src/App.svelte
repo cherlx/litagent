@@ -327,6 +327,17 @@
     {/if}
   </div>
 
+  {#if result.warnings && result.warnings.length > 0}
+    <details class="warnings">
+      <summary>Замечания ({result.warnings.length})</summary>
+      <ul>
+        {#each result.warnings as w}
+          <li>{w}</li>
+        {/each}
+      </ul>
+    </details>
+  {/if}
+
   <main>
     <aside>
       <div class="aside-head">
@@ -646,6 +657,22 @@
     margin-right: 6px;
     font-size: 12px;
     text-transform: uppercase;
+  }
+
+  .warnings {
+    padding: 8px 14px;
+    border-bottom: 1px solid #2c3a48;
+    background: #18242f;
+    font-size: 13px;
+  }
+  .warnings summary {
+    cursor: pointer;
+    color: #d8b46a;
+  }
+  .warnings ul {
+    margin: 6px 0 0;
+    padding-left: 18px;
+    color: #c8d4de;
   }
 
   main {
