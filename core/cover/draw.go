@@ -39,7 +39,7 @@ func Generate(templatePath string, opts Options) ([]byte, string, error) {
 	}
 
 	// By default keep the template's own size and aspect ratio (so covers sized
-	// for a specific Kindle screen are not re-cropped / letterboxed). cover.json
+	// for a specific reader screen are not re-cropped / letterboxed). cover.json
 	// may override Width/Height to force a fixed size.
 	sb := src.Bounds()
 	if cfg.Width <= 0 {
