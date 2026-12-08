@@ -135,9 +135,13 @@ type Engine struct {
 func (e *Engine) GuardRejected() int { return e.guardRejected }
 
 // Run applies the pipeline to every inline container in the book in place and
-// returns the findings in document order. Markup is preserved.
+// returns the findings in document order. Markup is preserved. The structural
+// rule runs first so later text rules can collapse the gaps it leaves behind.
 func (e *Engine) Run(b *model.Book) []Finding {
 	var all []Finding
+	if e.apply(idMissingImages) {
+		all = append(all, dropMissingImages(b)...)
+	}
 	walkBook(b, func(inlines []model.Inline, secID string) {
 		e.processInlines(inlines, secID, &all)
 	})

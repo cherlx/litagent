@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -11,6 +13,53 @@ import (
 )
 
 const sampleFB2 = "core/fb2/testdata/sample.fb2"
+
+// TestRunDropsMissingImagesAndKeepsWarning checks the ordering guarantee: the
+// missing-images rule cleans the model, yet the lint warning (computed before
+// the rules) still tells the user the source file was incomplete.
+func TestRunDropsMissingImagesAndKeepsWarning(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "img.fb2")
+	const src = `<?xml version="1.0" encoding="utf-8"?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">
+<description><title-info><book-title>Картинки</book-title><lang>ru</lang></title-info></description>
+<body><section><title><p>Глава</p></title><p>Текст.</p><image l:href="#pic"/></section></body>
+</FictionBook>`
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	a := NewApp()
+	a.path = path
+	res, err := a.run(rules.AllRuleIDs())
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+
+	if !strings.Contains(strings.Join(res.Warnings, "\n"), "Изображений без файла") {
+		t.Errorf("missing-images warning lost after pruning: %v", res.Warnings)
+	}
+	var stat *RuleStat
+	for i := range res.Rules {
+		if res.Rules[i].ID == "missing-images" {
+			stat = &res.Rules[i]
+		}
+	}
+	if stat == nil {
+		t.Fatal("missing-images rule not reported")
+	}
+	if stat.Count != 1 || stat.Level != "A" || !stat.Enabled {
+		t.Errorf("rule stat = %+v, want count 1, level A, enabled", *stat)
+	}
+
+	a.mu.Lock()
+	pages := a.previewPages
+	a.mu.Unlock()
+	for _, p := range pages {
+		if strings.Contains(p.html, "[изображение]") {
+			t.Errorf("preview still shows a placeholder: %s", p.html)
+		}
+	}
+}
 
 func TestAppRunLoadsAndAnalyses(t *testing.T) {
 	a := NewApp()

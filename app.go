@@ -415,6 +415,10 @@ func (a *App) run(enabled []string) (*LoadResult, error) {
 		return nil, fmt.Errorf("неподдерживаемый формат: %s (поддерживаются .fb2 и .epub)", ext)
 	}
 
+	// Lint before the rules: "Замечания" describes defects of the source file,
+	// so a warning must not disappear because a rule removed the element.
+	warnings := lintMessages(book)
+
 	enabledSet := make(map[string]bool, len(enabled))
 	for _, id := range enabled {
 		enabledSet[id] = true
@@ -427,7 +431,7 @@ func (a *App) run(enabled []string) (*LoadResult, error) {
 	a.previewPages, a.previewTOC = buildPreviewPages(book)
 	a.mu.Unlock()
 
-	return buildResult(path, book, findings, enabledSet, eng.GuardRejected()), nil
+	return buildResult(path, book, findings, enabledSet, eng.GuardRejected(), warnings), nil
 }
 
 // lintMessages converts model issues into the strings shown in the UI.
@@ -444,7 +448,7 @@ func lintMessages(book *model.Book) []string {
 	return out
 }
 
-func buildResult(path string, book *model.Book, findings []rules.Finding, enabled map[string]bool, guardRejected int) *LoadResult {
+func buildResult(path string, book *model.Book, findings []rules.Finding, enabled map[string]bool, guardRejected int, warnings []string) *LoadResult {
 	counts := make(map[string]int)
 	for _, f := range findings {
 		counts[f.RuleID]++
@@ -490,7 +494,7 @@ func buildResult(path string, book *model.Book, findings []rules.Finding, enable
 		Total:         len(findings),
 		Truncated:     len(findings) > len(views),
 		GuardRejected: guardRejected,
-		Warnings:      lintMessages(book),
+		Warnings:      warnings,
 	}
 }
 
