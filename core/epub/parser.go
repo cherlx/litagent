@@ -299,11 +299,11 @@ func parseOPF(zr *zip.Reader, opfPath string) (*OPF, error) {
 				return nil, fmt.Errorf("epub: ошибка парсинга OPF: %w", err)
 			}
 
-			// Extract cover ID from meta tags
-			opf.Metadata.CoverID = extractCoverID(data)
-
-			// Extract series metadata (calibre format)
-			extractSeriesMetadata(data, &opf)
+			// Cover and series live in <meta name=…> entries, which the decoder
+			// has already collected: no need to sniff the raw XML.
+			opf.Metadata.CoverID = metaValue(opf.Metadata.Metas, "cover")
+			opf.Metadata.SeriesName = metaValue(opf.Metadata.Metas, "calibre:series")
+			opf.Metadata.SeriesIndex = metaValue(opf.Metadata.Metas, "calibre:series_index")
 
 			return &opf, nil
 		}
@@ -475,42 +475,21 @@ func stripPrefixFold(s, prefix string) (string, bool) {
 	return s[len(prefix):], true
 }
 
-// extractCoverID finds cover image ID from metadata.
-func extractCoverID(opfData []byte) string {
-	// Look for <meta name="cover" content="cover-image"/>
-	s := string(opfData)
-	if idx := strings.Index(s, `name="cover"`); idx != -1 {
-		if contentIdx := strings.Index(s[idx:], `content="`); contentIdx != -1 {
-			start := idx + contentIdx + 9
-			if endIdx := strings.Index(s[start:], `"`); endIdx != -1 {
-				return s[start : start+endIdx]
-			}
+// metaValue returns the first <meta name=name> value: its content attribute, or
+// the element text when the attribute is absent — older Calibre files use both
+// forms. The name is compared in full (not as a prefix), so "calibre:series"
+// never matches "calibre:series_index".
+func metaValue(metas []opfMeta, name string) string {
+	for _, m := range metas {
+		if !strings.EqualFold(strings.TrimSpace(m.Name), name) {
+			continue
 		}
+		if v := strings.TrimSpace(m.Content); v != "" {
+			return v
+		}
+		return strings.TrimSpace(m.Value)
 	}
 	return ""
-}
-
-// extractSeriesMetadata extracts calibre:series metadata.
-func extractSeriesMetadata(opfData []byte, opf *OPF) {
-	s := string(opfData)
-
-	// calibre:series
-	if idx := strings.Index(s, `calibre:series"`); idx != -1 {
-		if contentIdx := strings.Index(s[idx:], ">") + idx + 1; contentIdx > idx {
-			if endIdx := strings.Index(s[contentIdx:], "<"); endIdx != -1 {
-				opf.Metadata.SeriesName = strings.TrimSpace(s[contentIdx : contentIdx+endIdx])
-			}
-		}
-	}
-
-	// calibre:series_index
-	if idx := strings.Index(s, `calibre:series_index"`); idx != -1 {
-		if contentIdx := strings.Index(s[idx:], ">") + idx + 1; contentIdx > idx {
-			if endIdx := strings.Index(s[contentIdx:], "<"); endIdx != -1 {
-				opf.Metadata.SeriesIndex = strings.TrimSpace(s[contentIdx : contentIdx+endIdx])
-			}
-		}
-	}
 }
 
 // findManifestItem finds manifest item by ID.

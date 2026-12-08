@@ -48,6 +48,47 @@ func TestPickISBNLegacySource(t *testing.T) {
 	}
 }
 
+// TestMetaValueCoverAndSeries checks that cover and calibre series metadata are
+// read from the decoded <meta> entries, in both the content-attribute and the
+// element-text forms, without prefix false positives.
+func TestMetaValueCoverAndSeries(t *testing.T) {
+	parse := func(s string) OPF {
+		t.Helper()
+		var opf OPF
+		if err := xml.Unmarshal([]byte(s), &opf); err != nil {
+			t.Fatalf("unmarshal: %v", err)
+		}
+		return opf
+	}
+
+	attributed := parse(`<package><metadata>
+<meta name='cover' content='cover-img'/>
+<meta name='calibre:series' content='Трилогия'/>
+<meta name='calibre:series_index' content='2'/>
+</metadata></package>`)
+	if got := metaValue(attributed.Metadata.Metas, "cover"); got != "cover-img" {
+		t.Errorf("cover = %q", got)
+	}
+	if got := metaValue(attributed.Metadata.Metas, "calibre:series"); got != "Трилогия" {
+		t.Errorf("series = %q", got)
+	}
+	if got := metaValue(attributed.Metadata.Metas, "calibre:series_index"); got != "2" {
+		t.Errorf("series index = %q", got)
+	}
+
+	// Older Calibre files put the value in the element text.
+	element := parse(`<package><metadata><meta name="calibre:series">Трилогия</meta></metadata></package>`)
+	if got := metaValue(element.Metadata.Metas, "calibre:series"); got != "Трилогия" {
+		t.Errorf("series from element text = %q", got)
+	}
+
+	// A near-miss name must not match: the comparison is by the full name.
+	near := parse(`<package><metadata><meta name="calibre:series2" content="Чужое"/></metadata></package>`)
+	if got := metaValue(near.Metadata.Metas, "calibre:series"); got != "" {
+		t.Errorf("calibre:series2 leaked into calibre:series: %q", got)
+	}
+}
+
 // TestParsePerson validates name parsing.
 func TestParsePerson(t *testing.T) {
 	tests := []struct {
