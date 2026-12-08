@@ -132,7 +132,13 @@ func group(n int) func([]string) string {
 // suggestions are always surfaced for review even when not accepted.
 type Engine struct {
 	apply func(id string) bool
+
+	guardRejected int
 }
+
+// GuardRejected reports how many text runs were left unchanged because a
+// guarded rule's output failed the safety check.
+func (e *Engine) GuardRejected() int { return e.guardRejected }
 
 // Run applies the pipeline to every inline container in the book in place and
 // returns the findings in document order. Markup is preserved.
@@ -160,7 +166,7 @@ func (e *Engine) processInlines(inlines []model.Inline, secID string, all *[]Fin
 		switch {
 		case st.text != nil:
 			// C runs always (applyThis=false → detect-only).
-			applyTextStep(st.text, inlines, secID, all, applyThis)
+			e.applyTextStep(st.text, inlines, secID, all, applyThis)
 		case st.cont != nil:
 			if !applyThis {
 				continue // container rules are all A/B and have no detect-only mode
@@ -177,13 +183,17 @@ func (e *Engine) processInlines(inlines []model.Inline, secID string, all *[]Fin
 // applyTextStep runs a text rule over every text run, recursing into markup. If
 // apply is false (review-only rules) the proposed change is reported but the
 // text is left unchanged.
-func applyTextStep(tr *textRule, inlines []model.Inline, secID string, all *[]Finding, apply bool) {
+func (e *Engine) applyTextStep(tr *textRule, inlines []model.Inline, secID string, all *[]Finding, apply bool) {
 	var rec func([]model.Inline)
 	rec = func(xs []model.Inline) {
 		for _, x := range xs {
 			switch n := x.(type) {
 			case *model.Text:
 				ns, fs := tr.transform(n.Value)
+				if apply && guardedRules[tr.id] && !guardAccept(n.Value, ns) {
+					e.guardRejected++
+					continue
+				}
 				for j := range fs {
 					fs[j].Section = secID
 				}

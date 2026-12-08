@@ -320,6 +320,11 @@
     <div><span class="k">Глав</span> {result.meta.sections}</div>
     <div><span class="k">Обложка</span> {result.meta.hasCover ? "да" : "нет"}</div>
     <div><span class="k">Правок</span> {result.total}</div>
+    {#if result.guardRejected > 0}
+      <div title="Слишком рискованные правки движок не применил">
+        <span class="k">Отклонено</span> {result.guardRejected}
+      </div>
+    {/if}
   </div>
 
   <main>
