@@ -64,8 +64,7 @@ func run(in, out string) error {
 	return nil
 }
 
-// reportFindings prints a per-rule summary, separating applied edits (levels
-// A/B) from review-only suggestions (level C).
+// reportFindings prints a per-rule summary of the applied edits.
 func reportFindings(findings []rules.Finding) {
 	if len(findings) == 0 {
 		fmt.Println("rules: no changes")
@@ -76,7 +75,6 @@ func reportFindings(findings []rules.Finding) {
 		level rules.Confidence
 	}
 	stats := map[string]*stat{}
-	applied, suggested := 0, 0
 	for _, f := range findings {
 		s := stats[f.RuleID]
 		if s == nil {
@@ -84,11 +82,6 @@ func reportFindings(findings []rules.Finding) {
 			stats[f.RuleID] = s
 		}
 		s.count++
-		if f.Level == rules.ConfC {
-			suggested++
-		} else {
-			applied++
-		}
 	}
 	ids := make([]string, 0, len(stats))
 	for id := range stats {
@@ -96,13 +89,9 @@ func reportFindings(findings []rules.Finding) {
 	}
 	sort.Slice(ids, func(i, j int) bool { return stats[ids[i]].count > stats[ids[j]].count })
 
-	fmt.Printf("rules: %d applied (A/B), %d suggested (C, review-only)\n", applied, suggested)
+	fmt.Printf("rules: %d edits in %d rules\n", len(findings), len(ids))
 	for _, id := range ids {
 		s := stats[id]
-		kind := "applied"
-		if s.level == rules.ConfC {
-			kind = "suggest"
-		}
-		fmt.Printf("  [%s] %-16s %d  (%s)\n", s.level, id, s.count, kind)
+		fmt.Printf("  [%s] %-16s %d\n", s.level, id, s.count)
 	}
 }

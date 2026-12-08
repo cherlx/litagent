@@ -5,11 +5,7 @@ import "unicode"
 // guardedRules lists the rules that may rewrite words. Their output is checked
 // per text run so a heuristic edit cannot mangle a larger fragment.
 var guardedRules = map[string]bool{
-	"dehyph":      true,
-	"yo-restore":  true,
-	"mixed-alpha": true,
-	"ocr-digit":   true,
-	"glued-words": true,
+	"dehyph": true,
 }
 
 // guardAccept reports whether replacing before with after keeps the run intact:

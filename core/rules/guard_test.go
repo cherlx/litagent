@@ -39,7 +39,7 @@ func TestGuardRejectsDestructiveRule(t *testing.T) {
 		transform: func(string) (string, []Finding) { return "", nil },
 	}
 
-	e.applyTextStep(tr, inlines, "sec", new([]Finding), true)
+	e.applyTextStep(tr, inlines, "sec", new([]Finding))
 
 	if got := inlines[0].(*model.Text).Value; got == "" {
 		t.Fatal("guarded rule wiped the run despite the guard")
@@ -60,7 +60,7 @@ func TestGuardAllowsNormalDehyphenation(t *testing.T) {
 		},
 	}
 
-	e.applyTextStep(tr, inlines, "sec", new([]Finding), true)
+	e.applyTextStep(tr, inlines, "sec", new([]Finding))
 
 	if e.GuardRejected() != 0 {
 		t.Errorf("legit dehyphenation was rejected")
