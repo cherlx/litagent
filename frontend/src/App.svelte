@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Open, Reload, Export, PreviewInfo, PreviewPage, CoverInfo, GenerateCover, ApplyCover, ClearCover, GetMetadata, SetMetadata, CleanTitleTags, GetCoverPlate, SetCoverPlate, Version, CheckEPUB } from "../wailsjs/go/main/App";
+  import { Open, OpenPath, Reload, Export, PreviewInfo, PreviewPage, CoverInfo, GenerateCover, ApplyCover, ClearCover, GetMetadata, SetMetadata, CleanTitleTags, GetCoverPlate, SetCoverPlate, Version, CheckEPUB, FixEPUB } from "../wailsjs/go/main/App";
   import type { main } from "../wailsjs/go/models";
   import { onDestroy, onMount } from "svelte";
   import { EventsOff, EventsOn } from "../wailsjs/runtime/runtime";
@@ -10,6 +10,8 @@
   type CheckReport = {
     version: string; file: string; fatal: number; error: number; warning: number; usage: number; issues: CheckIssue[];
   };
+  // Payload of the "epubcheck:fixed" event (mirrors main.FixEPUBResult).
+  type FixReport = { outPath: string; after: CheckReport | null; warnings: string[] };
 
   let result: main.LoadResult | null = null;
   let enabled = new Set<string>();
@@ -37,19 +39,51 @@
   let checkBusy = false;
   let check: CheckReport | null = null;
   let checkError = "";
+  let lastCheckedPath = "";
+
+  let fixBusy = false;
+  let fix: FixReport | null = null;
+  let fixError = "";
 
   async function runEpubcheck() {
     checkError = "";
     check = null;
+    fix = null;
+    fixError = "";
     try {
       // CheckEPUB returns the chosen path at once; the report arrives as an
       // event so the window stays responsive during the run.
       const path = await CheckEPUB("");
       if (!path) return; // cancelled
+      lastCheckedPath = path;
       checkBusy = true;
     } catch (e) {
       checkError = String(e);
       checkBusy = false;
+    }
+  }
+
+  // runFix rebuilds the checked file through the model (written next to it as
+  // <name>.litagent-fixed.epub) and re-checks it; results arrive as events.
+  async function runFix() {
+    if (!lastCheckedPath) return;
+    fixError = "";
+    fix = null;
+    fixBusy = true;
+    try {
+      await FixEPUB(lastCheckedPath);
+    } catch (e) {
+      fixError = String(e);
+      fixBusy = false;
+    }
+  }
+
+  async function openFixed() {
+    if (!fix) return;
+    try {
+      applyLoaded(await OpenPath(fix.outPath));
+    } catch (e) {
+      errorMsg = String(e);
     }
   }
 
@@ -62,6 +96,14 @@
       checkError = String(msg);
       checkBusy = false;
     });
+    EventsOn("epubcheck:fixed", (res: FixReport) => {
+      fix = res;
+      fixBusy = false;
+    });
+    EventsOn("epubcheck:fixfailed", (msg: string) => {
+      fixError = String(msg);
+      fixBusy = false;
+    });
     try {
       appVersion = await Version();
     } catch (e) {
@@ -70,7 +112,7 @@
   });
 
   onDestroy(() => {
-    EventsOff("epubcheck:done", "epubcheck:failed");
+    EventsOff("epubcheck:done", "epubcheck:failed", "epubcheck:fixed", "epubcheck:fixfailed");
   });
 
   async function showMeta() {
@@ -204,35 +246,40 @@
     await loadPreviewInfo();
   }
 
+  // applyLoaded makes a loaded book the current one and refreshes the active tab.
+  async function applyLoaded(r: main.LoadResult) {
+    result = r;
+    enabled = new Set(r.rules.filter((x) => x.enabled).map((x) => x.id));
+    filterRule = null;
+    genCoverUri = "";
+    coverInfo = null;
+    meta = null;
+    previewPageCount = 0;
+    previewIndex = 0;
+    previewTitle = "";
+    previewHtmlPage = "";
+    previewJumpInput = "";
+    previewToc = [];
+    previewMode = "toc";
+    check = null;
+    checkError = "";
+    fix = null;
+    fixError = "";
+
+    // подгрузить данные активной вкладки под новую книгу
+    if (view === "meta") await showMeta();
+    else if (view === "preview") await loadPreviewInfo();
+    else if (view === "cover") await showCover();
+    // view === "findings" использует result напрямую — доп. загрузка не нужна
+  }
+
   async function openFile() {
     loading = true;
     errorMsg = "";
     statusMsg = "";
     try {
       const r = await Open();
-      if (r) {
-        result = r;
-        enabled = new Set(r.rules.filter((x) => x.enabled).map((x) => x.id));
-        filterRule = null;
-        genCoverUri = "";
-        coverInfo = null;
-        meta = null;
-        previewPageCount = 0;
-        previewIndex = 0;
-        previewTitle = "";
-        previewHtmlPage = "";
-        previewJumpInput = "";
-        previewToc = [];
-        previewMode = "toc";
-        check = null;
-        checkError = "";
-
-        // подгрузить данные активной вкладки под новую книгу
-        if (view === "meta") await showMeta();
-        else if (view === "preview") await loadPreviewInfo();
-        else if (view === "cover") await showCover();
-        // view === "findings" использует result напрямую — доп. загрузка не нужна
-      }
+      if (r) await applyLoaded(r);
     } catch (e) {
       errorMsg = String(e);
     } finally {
@@ -376,6 +423,47 @@
         <div>Показаны первые 50 из {check.issues.length}.</div>
       {/if}
     {/if}
+  </div>
+{/if}
+
+{#if check && check.fatal + check.error + check.warning > 0}
+  <div class="warnings">
+    <button class="small" on:click={runFix} disabled={fixBusy}>
+      {fixBusy ? "Исправление…" : "Исправить (пересобрать)"}
+    </button>
+    Пересобрать книгу через litagent: результат ляжет рядом как
+    <b>.litagent-fixed.epub</b>, исходный файл не изменится.
+  </div>
+{/if}
+
+{#if fixError}
+  <div class="warnings"><b>Не удалось исправить:</b> {fixError}</div>
+{/if}
+
+{#if fix}
+  <div class="warnings">
+    <b>Исправлено:</b> {fix.outPath}
+    {#if fix.after}
+      {#if fix.after.fatal + fix.after.error > 0}
+        <div>
+          После пересборки осталось {fix.after.fatal + fix.after.error} проблем — их воспроизводит сам сборщик,
+          это баг litagent: сообщите о нём.
+        </div>
+        <ul>
+          {#each fix.after.issues.slice(0, 20) as issue}
+            <li>[{issue.severity}] {issue.id}: {issue.message}</li>
+          {/each}
+        </ul>
+      {:else}
+        <div>Повторная проверка: 0 ошибок, {fix.after.warning} предупреждений.</div>
+      {/if}
+    {:else}
+      <div>Повторная проверка недоступна (нет Java/EPUBCheck) — файл просто собран заново.</div>
+    {/if}
+    {#if fix.warnings.length > 0}
+      <div>Замечания модели: {fix.warnings.length}.</div>
+    {/if}
+    <button class="small" on:click={openFixed}>Открыть исправленный</button>
   </div>
 {/if}
 

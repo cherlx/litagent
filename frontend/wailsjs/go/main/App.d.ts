@@ -14,6 +14,8 @@ export function CoverInfo():Promise<main.CoverInfoView>;
 
 export function Export():Promise<string>;
 
+export function FixEPUB(arg1:string):Promise<void>;
+
 export function GenerateCover(arg1:boolean):Promise<string>;
 
 export function GetCoverPlate():Promise<boolean>;
@@ -21,6 +23,8 @@ export function GetCoverPlate():Promise<boolean>;
 export function GetMetadata():Promise<main.MetaEdit>;
 
 export function Open():Promise<main.LoadResult>;
+
+export function OpenPath(arg1:string):Promise<main.LoadResult>;
 
 export function PreviewInfo():Promise<main.PreviewInfoView>;
 
