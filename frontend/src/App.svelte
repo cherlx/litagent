@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Open, Reload, Export, PreviewInfo, PreviewPage, SearchPreview, CoverInfo, GenerateCover, ApplyCover, ClearCover, GetMetadata, SetMetadata, CleanTitleTags, GetCoverPlate, SetCoverPlate, Version, CheckEPUB } from "../wailsjs/go/main/App";
-  import { main } from "../wailsjs/go/models";
+  import { main, epubcheck } from "../wailsjs/go/models";
   import { onMount } from "svelte";
 
   let result: main.LoadResult | null = null;
@@ -30,7 +30,7 @@
   let appVersion = "";
 
   let checkBusy = false;
-  let check: main.Report | null = null;
+  let check: epubcheck.Report | null = null;
   let checkError = "";
 
   async function runEpubcheck() {
