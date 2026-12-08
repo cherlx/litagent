@@ -87,6 +87,8 @@ func TestParseEPUBStructure(t *testing.T) {
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid">
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
     <dc:identifier id="bookid">urn:uuid:11111111-2222-3333-4444-555555555555</dc:identifier>
+    <dc:identifier id="isbn">urn:isbn:978-5-00000-000-0</dc:identifier>
+    <meta refines="#isbn" property="identifier-type" scheme="onix:codelist5">15</meta>
     <dc:title>Тестовая книга</dc:title>
     <dc:language>ru</dc:language>
     <dc:creator>Лев Толстой</dc:creator>
@@ -96,7 +98,6 @@ func TestParseEPUBStructure(t *testing.T) {
     <dc:date>2020</dc:date>
     <dc:subject>проба</dc:subject>
     <dc:description>Аннотация книги.</dc:description>
-    <dc:source>urn:isbn:978-5-00000-000-0</dc:source>
   </metadata>
   <manifest>
     <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
@@ -149,7 +150,7 @@ func TestParseEPUBStructure(t *testing.T) {
 		t.Errorf("metadata title/lang = %q/%q", m.Title, m.Lang)
 	}
 	if m.ISBN != "978-5-00000-000-0" {
-		t.Errorf("ISBN = %q, want source ISBN (not urn:uuid)", m.ISBN)
+		t.Errorf("ISBN = %q, want identifier typed as ISBN", m.ISBN)
 	}
 	if m.DocID != "11111111-2222-3333-4444-555555555555" {
 		t.Errorf("DocID = %q, want source book uuid", m.DocID)

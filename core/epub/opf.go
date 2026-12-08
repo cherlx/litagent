@@ -4,6 +4,8 @@ import (
 	"crypto/rand"
 	"crypto/sha1"
 	"fmt"
+	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -60,13 +62,16 @@ func (b *builder) lang() string {
 }
 
 // bookID returns a stable unique identifier for dc:identifier. The FB2 document
-// id is preferred; otherwise a deterministic UUID is derived from the metadata so
-// re-exporting the same book yields the same id (Send to Kindle then dedupes it
-// instead of creating a duplicate). Only a book with no title and no authors
-// falls back to a random UUID.
+// id is preserved as-is (a plain UUID gets the urn:uuid: URN form); otherwise a
+// deterministic UUID is derived from the metadata so re-exporting the same book
+// yields the same id. Only a book with no title and no authors falls back to a
+// random UUID.
 func (b *builder) bookID() string {
 	if id := strings.TrimSpace(b.book.Meta.DocID); id != "" {
-		return "urn:uuid:" + id
+		if uuidRe.MatchString(id) {
+			return "urn:uuid:" + id
+		}
+		return id
 	}
 	if u := stableUUID(b.book.Meta); u != "" {
 		return "urn:uuid:" + u
@@ -95,6 +100,29 @@ func stableUUID(m model.Metadata) string {
 	u[6] = (u[6] & 0x0f) | 0x50 // version 5 (name-based)
 	u[8] = (u[8] & 0x3f) | 0x80 // RFC 4122 variant
 	return fmt.Sprintf("%x-%x-%x-%x-%x", u[0:4], u[4:6], u[6:8], u[8:10], u[10:16])
+}
+
+var (
+	w3cYearRe = regexp.MustCompile(`^\d{4}$`)
+	w3cDayRe  = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
+)
+
+// w3cDate returns the value if it is a W3CDTF year or date; otherwise it keeps
+// just the leading year when that is valid, and drops an unusable value.
+func w3cDate(s string) string {
+	s = strings.TrimSpace(s)
+	if w3cYearRe.MatchString(s) {
+		return s
+	}
+	if w3cDayRe.MatchString(s) {
+		if _, err := time.Parse("2006-01-02", s); err == nil {
+			return s
+		}
+	}
+	if len(s) >= 4 && w3cYearRe.MatchString(s[:4]) {
+		return s[:4]
+	}
+	return ""
 }
 
 func (b *builder) renderOPF(pl *plan) string {
@@ -133,13 +161,16 @@ func (b *builder) renderOPF(pl *plan) string {
 		}
 	}
 	if m.Date != "" {
-		w.WriteString(`    <dc:date>` + escText(m.Date) + "</dc:date>\n")
+		if d := w3cDate(m.Date); d != "" {
+			w.WriteString(`    <dc:date>` + escText(d) + "</dc:date>\n")
+		}
 	}
 	if desc := blocksText(m.Annotation); desc != "" {
 		w.WriteString(`    <dc:description>` + escText(desc) + "</dc:description>\n")
 	}
-	if m.ISBN != "" {
-		w.WriteString(`    <dc:source>urn:isbn:` + escText(m.ISBN) + "</dc:source>\n")
+	if isbn := strings.TrimSpace(m.ISBN); isbn != "" {
+		w.WriteString(`    <dc:identifier id="isbn">urn:isbn:` + escText(isbn) + "</dc:identifier>\n")
+		w.WriteString(`    <meta refines="#isbn" property="identifier-type" scheme="onix:codelist5">15</meta>` + "\n")
 	}
 	if m.Sequence != nil && m.Sequence.Name != "" {
 		w.WriteString(`    <meta property="belongs-to-collection" id="series">` + escText(m.Sequence.Name) + "</meta>\n")
@@ -166,7 +197,13 @@ func (b *builder) renderOPF(pl *plan) string {
 	for _, d := range pl.docs {
 		w.WriteString(`    <item id="` + d.id + `" href="` + d.file + `" media-type="application/xhtml+xml"/>` + "\n")
 	}
-	for binID, imgPath := range pl.imgMap {
+	ids := make([]string, 0, len(pl.imgMap))
+	for binID := range pl.imgMap {
+		ids = append(ids, binID)
+	}
+	sort.Slice(ids, func(i, j int) bool { return pl.imgMap[ids[i]] < pl.imgMap[ids[j]] })
+	for _, binID := range ids {
+		imgPath := pl.imgMap[binID]
 		id := imageManifestID(binID, pl)
 		props := ""
 		if binID == pl.coverImg {
@@ -177,22 +214,11 @@ func (b *builder) renderOPF(pl *plan) string {
 	w.WriteString("  </manifest>\n")
 
 	// --- spine ---
-	w.WriteString(`  <spine toc="ncx">` + "\n")
+	w.WriteString(`  <spine toc="ncx" page-progression-direction="ltr">` + "\n")
 	for _, d := range pl.docs {
 		w.WriteString(`    <itemref idref="` + d.id + `"/>` + "\n")
 	}
 	w.WriteString("  </spine>\n")
-
-	// --- guide (EPUB2 compatibility for older Kindle) ---
-	w.WriteString("  <guide>\n")
-	if pl.coverImg != "" {
-		w.WriteString(`    <reference type="cover" title="Обложка" href="text/cover.xhtml"/>` + "\n")
-	}
-	w.WriteString(`    <reference type="toc" title="Содержание" href="nav.xhtml"/>` + "\n")
-	if first := firstChapter(pl); first != "" {
-		w.WriteString(`    <reference type="text" title="Текст" href="` + escAttr(first) + `"/>` + "\n")
-	}
-	w.WriteString("  </guide>\n")
 
 	w.WriteString("</package>\n")
 	return w.String()

@@ -159,6 +159,7 @@ func Parse(r io.Reader) (*model.Book, error) {
 		}
 	}
 
+	book.Normalize()
 	return book, nil
 }
 
@@ -174,6 +175,7 @@ type opfItem struct {
 type opfMeta struct {
 	Refines  string `xml:"refines,attr"`
 	Property string `xml:"property,attr"`
+	Scheme   string `xml:"scheme,attr"`
 	Name     string `xml:"name,attr"`
 	Content  string `xml:"content,attr"`
 	Value    string `xml:",chardata"`
@@ -199,6 +201,8 @@ type opfGuideRef struct {
 
 // OPF represents the EPUB package document structure.
 type OPF struct {
+	UniqueIdentifier string `xml:"unique-identifier,attr"`
+
 	Metadata struct {
 		Title        string           `xml:"title"`
 		Language     string           `xml:"language"`
@@ -314,7 +318,7 @@ func applyMetadata(m *model.Metadata, opf *OPF) {
 	m.Publisher = strings.TrimSpace(opf.Metadata.Publisher)
 	m.Date = strings.TrimSpace(opf.Metadata.Date)
 	m.ISBN = pickISBN(opf)
-	m.DocID = pickDocID(opf.Metadata.Identifiers)
+	m.DocID = pickDocID(opf)
 	for _, s := range opf.Metadata.Subjects {
 		if s = strings.TrimSpace(s); s != "" {
 			m.Keywords = append(m.Keywords, s)
@@ -329,31 +333,76 @@ func applyMetadata(m *model.Metadata, opf *OPF) {
 
 var uuidRe = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
-// pickDocID keeps the source book identifier when it is a UUID, so re-exporting
-// an EPUB yields the same dc:identifier (Send to Kindle then dedupes it).
-func pickDocID(ids []opfIdentifier) string {
+// pickDocID returns the publication identifier, preferring the element named by
+// package@unique-identifier, so re-exporting an EPUB keeps the same
+// dc:identifier. The urn:uuid: prefix is stripped (the builder re-adds it).
+func pickDocID(opf *OPF) string {
+	unique := strings.TrimSpace(opf.UniqueIdentifier)
 	var fallback string
-	for _, id := range ids {
+	for _, id := range opf.Metadata.Identifiers {
 		t := strings.TrimSpace(id.Value)
+		if isbnIdentifier(t) {
+			continue
+		}
 		if rest, ok := stripPrefixFold(t, "urn:uuid:"); ok {
 			t = rest
 		}
-		if !uuidRe.MatchString(t) {
+		if t == "" {
 			continue
 		}
-		if strings.EqualFold(strings.TrimSpace(id.ID), "bookid") {
+		if unique != "" && strings.EqualFold(strings.TrimSpace(id.ID), unique) {
 			return t
 		}
-		if fallback == "" {
+		if fallback == "" && (strings.EqualFold(strings.TrimSpace(id.ID), "bookid") || uuidRe.MatchString(t)) {
 			fallback = t
 		}
 	}
-	return fallback
+	if fallback != "" {
+		return fallback
+	}
+	// Last resort: any non-ISBN identifier, so a plain string id survives.
+	for _, id := range opf.Metadata.Identifiers {
+		t := strings.TrimSpace(id.Value)
+		if t != "" && !isbnIdentifier(t) {
+			return t
+		}
+	}
+	return ""
 }
 
-// pickISBN returns the book ISBN from dc:source/dc:identifier, never from the
+func isbnIdentifier(v string) bool {
+	if _, ok := stripPrefixFold(v, "urn:isbn:"); ok {
+		return true
+	}
+	return looksISBN(v)
+}
+
+// pickISBN returns the book ISBN: an identifier typed as ISBN (onix codelist 5
+// value 15), a urn:isbn: identifier, or the legacy dc:source, never the
 // urn:uuid book identifier.
 func pickISBN(opf *OPF) string {
+	isbnIDs := map[string]bool{}
+	for _, m := range opf.Metadata.Metas {
+		if !strings.EqualFold(strings.TrimSpace(m.Property), "identifier-type") {
+			continue
+		}
+		ref := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(m.Refines), "#"))
+		if ref != "" && strings.TrimSpace(m.Value) == "15" {
+			isbnIDs[ref] = true
+		}
+	}
+	for _, id := range opf.Metadata.Identifiers {
+		if !isbnIDs[strings.TrimSpace(id.ID)] {
+			continue
+		}
+		t := strings.TrimSpace(id.Value)
+		if rest, ok := stripPrefixFold(t, "urn:isbn:"); ok {
+			t = rest
+		}
+		if looksISBN(t) {
+			return t
+		}
+	}
 	for _, s := range opf.Metadata.Sources {
 		t, ok := stripPrefixFold(strings.TrimSpace(s), "urn:isbn:")
 		if ok && looksISBN(t) {

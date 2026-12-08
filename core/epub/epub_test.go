@@ -228,6 +228,89 @@ func buildSample(t *testing.T) map[string]string {
 	return files
 }
 
+func TestBuildIdentifierAndISBN(t *testing.T) {
+	mk := func(docID string) map[string]string {
+		return readEPUB(t, &model.Book{
+			Meta: model.Metadata{Title: "Книга", DocID: docID, ISBN: "978-5-00000-000-0", Date: "2018-13-45"},
+			Bodies: []*model.Body{{Sections: []*model.Section{{
+				Content: []model.Block{&model.Paragraph{Inlines: []model.Inline{&model.Text{Value: "Текст."}}}},
+			}}}},
+		})
+	}
+
+	plain := mk("abc-123")["OEBPS/content.opf"]
+	if !strings.Contains(plain, `<dc:identifier id="bookid">abc-123</dc:identifier>`) {
+		t.Errorf("non-UUID identifier not preserved as-is:\n%s", plain)
+	}
+	uuid := mk("11111111-2222-3333-4444-555555555555")["OEBPS/content.opf"]
+	if !strings.Contains(uuid, `<dc:identifier id="bookid">urn:uuid:11111111-2222-3333-4444-555555555555</dc:identifier>`) {
+		t.Errorf("UUID identifier missing urn:uuid form:\n%s", uuid)
+	}
+
+	opf := plain
+	if !strings.Contains(opf, `<dc:identifier id="isbn">urn:isbn:978-5-00000-000-0</dc:identifier>`) {
+		t.Errorf("ISBN identifier missing:\n%s", opf)
+	}
+	if !strings.Contains(opf, `property="identifier-type" scheme="onix:codelist5">15</meta>`) {
+		t.Errorf("ISBN identifier-type missing:\n%s", opf)
+	}
+	if strings.Contains(opf, "<dc:source>") {
+		t.Errorf("legacy dc:source still written:\n%s", opf)
+	}
+	if !strings.Contains(opf, "<dc:date>2018</dc:date>") {
+		t.Errorf("invalid date not reduced to year:\n%s", opf)
+	}
+
+	garbage := readEPUB(t, &model.Book{
+		Meta:   model.Metadata{Title: "Книга", Date: "не дата"},
+		Bodies: []*model.Body{{Sections: []*model.Section{{}}}},
+	})["OEBPS/content.opf"]
+	if strings.Contains(garbage, "<dc:date>") {
+		t.Errorf("garbage date written:\n%s", garbage)
+	}
+}
+
+func TestBuildSpineAndNoGuide(t *testing.T) {
+	files := buildSample(t)
+	opf := files["OEBPS/content.opf"]
+	if !strings.Contains(opf, `<spine toc="ncx" page-progression-direction="ltr">`) {
+		t.Errorf("spine direction missing:\n%s", opf)
+	}
+	if strings.Contains(opf, "<guide>") {
+		t.Errorf("legacy guide still written:\n%s", opf)
+	}
+	if !strings.Contains(files["OEBPS/text/chap_0001.xhtml"], `epub:type="chapter"`) {
+		t.Errorf("chapter lacks epub:type:\n%s", files["OEBPS/text/chap_0001.xhtml"])
+	}
+}
+
+func TestBuildManifestImageOrder(t *testing.T) {
+	img := func(bin string) *model.Paragraph {
+		return &model.Paragraph{Inlines: []model.Inline{&model.InlineImage{Href: bin}}}
+	}
+	book := &model.Book{
+		Meta: model.Metadata{Title: "Книга"},
+		Bodies: []*model.Body{{Sections: []*model.Section{{
+			Content: []model.Block{img("b2"), img("b1")},
+		}}}},
+		Binaries: []model.Binary{
+			{ID: "b2", ContentType: "image/jpeg", Data: []byte("2")},
+			{ID: "b1", ContentType: "image/jpeg", Data: []byte("1")},
+		},
+	}
+	opf := readEPUB(t, book)["OEBPS/content.opf"]
+	var hrefs []string
+	for _, line := range strings.Split(opf, "\n") {
+		if strings.Contains(line, `media-type="image/jpeg"`) {
+			i := strings.Index(line, `href="`) + len(`href="`)
+			hrefs = append(hrefs, line[i:i+strings.Index(line[i:], `"`)])
+		}
+	}
+	if len(hrefs) != 2 || hrefs[0] > hrefs[1] {
+		t.Errorf("manifest image order not deterministic: %v", hrefs)
+	}
+}
+
 func TestBuildContainsRequiredFiles(t *testing.T) {
 	files := buildSample(t)
 	for _, name := range []string{

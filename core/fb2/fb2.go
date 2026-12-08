@@ -33,8 +33,8 @@ func Parse(r io.Reader) (*model.Book, error) {
 	}
 
 	dec := xml.NewDecoder(bytes.NewReader(utf8Bytes))
-	dec.Strict = false           // tolerate malformed FB2
-	dec.Entity = xml.HTMLEntity  // accept &nbsp; &mdash; etc.
+	dec.Strict = false          // tolerate malformed FB2
+	dec.Entity = xml.HTMLEntity // accept &nbsp; &mdash; etc.
 	// Bytes are already UTF-8; treat any declared charset as identity so the
 	// decoder never rejects an unsupported-encoding declaration.
 	dec.CharsetReader = func(_ string, input io.Reader) (io.Reader, error) { return input, nil }
@@ -86,6 +86,7 @@ func (p *parser) parse() (*model.Book, error) {
 	if len(p.book.Bodies) == 0 && p.book.Meta.Title == "" {
 		return nil, ErrNotFB2
 	}
+	p.book.Normalize()
 	return p.book, nil
 }
 
