@@ -73,7 +73,7 @@ func TestPreviewHTML(t *testing.T) {
 
 	a := NewApp()
 	a.book = book
-	a.previewPages = buildPreviewPages(book)
+	a.previewPages, a.previewTOC = buildPreviewPages(book)
 
 	info, err := a.PreviewInfo()
 	if err != nil {
