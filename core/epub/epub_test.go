@@ -143,10 +143,62 @@ func TestEmptyParagraphDropped(t *testing.T) {
 	}
 }
 
-func TestHyphenationDisabled(t *testing.T) {
-	// A stray soft hyphen (U+00AD) in the text must be dropped, and the CSS must
-	// turn off the reader's own hyphenation engine — otherwise Kindle breaks
-	// words mid-syllable (e.g. "как" → "к-"/"-ак").
+func TestStyleIndependentMarkup(t *testing.T) {
+	// Without CSS the markup itself must carry the structure: epic blocks are
+	// real blockquotes, subtitles are bold paragraphs and blank lines are
+	// non-breaking-space paragraphs (an empty div would collapse).
+	book := &model.Book{Bodies: []*model.Body{{Sections: []*model.Section{{
+		Content: []model.Block{
+			&model.Subtitle{Inlines: []model.Inline{&model.Text{Value: "Подзаголовок"}}},
+			&model.EmptyLine{},
+			&model.Epigraph{
+				Content:    []model.Block{&model.Paragraph{Inlines: []model.Inline{&model.Text{Value: "Цитата"}}}},
+				TextAuthor: []model.Inline{&model.Text{Value: "Автор"}},
+			},
+		},
+	}}}}}
+	files := readEPUB(t, book)
+	chap := files["OEBPS/text/chap_0001.xhtml"]
+
+	for _, want := range []string{
+		`<p class="subtitle"><strong>Подзаголовок</strong></p>`,
+		`<p class="empty-line">&#160;</p>`,
+		`<blockquote class="epigraph">`,
+	} {
+		if !strings.Contains(chap, want) {
+			t.Errorf("markup lacks %q:\n%s", want, chap)
+		}
+	}
+	if strings.Contains(chap, `<div class="epigraph">`) {
+		t.Errorf("epigraph still rendered as a div:\n%s", chap)
+	}
+
+	var buf bytes.Buffer
+	if err := Build(book, Options{}, &buf); err != nil {
+		t.Fatalf("build: %v", err)
+	}
+	parsed, err := Parse(bytes.NewReader(buf.Bytes()))
+	if err != nil {
+		t.Fatalf("re-parse: %v", err)
+	}
+	var kinds []string
+	for _, b := range parsed.Bodies[0].Sections[0].Content {
+		switch b.(type) {
+		case *model.Subtitle:
+			kinds = append(kinds, "subtitle")
+		case *model.EmptyLine:
+			kinds = append(kinds, "empty")
+		case *model.Epigraph:
+			kinds = append(kinds, "epigraph")
+		}
+	}
+	if strings.Join(kinds, ",") != "subtitle,empty,epigraph" {
+		t.Errorf("block types lost on round-trip: %v", kinds)
+	}
+}
+func TestNoEmbeddedCSS(t *testing.T) {
+	// A stray soft hyphen (U+00AD) must be dropped from the text and no CSS may
+	// be shipped: the reader's own typography applies.
 	book := &model.Book{Bodies: []*model.Body{{Sections: []*model.Section{{
 		Content: []model.Block{&model.Paragraph{Inlines: []model.Inline{
 			&model.Text{Value: "к­ак"},
@@ -154,38 +206,27 @@ func TestHyphenationDisabled(t *testing.T) {
 	}}}}}
 	files := readEPUB(t, book)
 
-	css := files["OEBPS/style.css"]
-	for _, want := range []string{"hyphens: none", "adobe-hyphenate: none"} {
-		if !strings.Contains(css, want) {
-			t.Errorf("style.css missing %q:\n%s", want, css)
+	if _, ok := files["OEBPS/style.css"]; ok {
+		t.Error("style.css must not be embedded")
+	}
+	opf := files["OEBPS/content.opf"]
+	for _, unwanted := range []string{"text/css", `rel="stylesheet"`} {
+		if strings.Contains(opf, unwanted) {
+			t.Errorf("OPF still references CSS (%q):\n%s", unwanted, opf)
 		}
 	}
 
 	chap := files["OEBPS/text/chap_0001.xhtml"]
-	if strings.ContainsRune(chap, '­') {
+	if strings.Contains(chap, "<link") || strings.Contains(chap, "<style") {
+		t.Errorf("XHTML embeds style:\n%s", chap)
+	}
+	if strings.ContainsRune(chap, '\u00ad') {
 		t.Errorf("soft hyphen (U+00AD) not stripped from output:\n%s", chap)
 	}
 	if !strings.Contains(chap, "как") {
 		t.Errorf("word not rejoined after dropping soft hyphen:\n%s", chap)
 	}
 }
-
-func TestHyphenationAllowed(t *testing.T) {
-	// With AllowHyphenation set, the CSS must leave the reader's own
-	// hyphenation engine on (no hyphens/adobe-hyphenate overrides).
-	book := &model.Book{Bodies: []*model.Body{{Sections: []*model.Section{{
-		Content: []model.Block{&model.Paragraph{Inlines: []model.Inline{
-			&model.Text{Value: "просто текст"},
-		}}},
-	}}}}}
-	css := readEPUBOpts(t, book, Options{AllowHyphenation: true})["OEBPS/style.css"]
-	for _, unwanted := range []string{"hyphens: none", "adobe-hyphenate: none"} {
-		if strings.Contains(css, unwanted) {
-			t.Errorf("style.css should not disable hyphenation, found %q:\n%s", unwanted, css)
-		}
-	}
-}
-
 func buildSample(t *testing.T) map[string]string {
 	t.Helper()
 	raw, err := os.ReadFile("../fb2/testdata/sample.fb2")
@@ -318,7 +359,6 @@ func TestBuildContainsRequiredFiles(t *testing.T) {
 		"OEBPS/content.opf",
 		"OEBPS/nav.xhtml",
 		"OEBPS/toc.ncx",
-		"OEBPS/style.css",
 		"OEBPS/text/cover.xhtml",
 		"OEBPS/text/chap_0001.xhtml",
 		"OEBPS/text/chap_0002.xhtml",

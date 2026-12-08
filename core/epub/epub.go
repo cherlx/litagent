@@ -1,5 +1,6 @@
-// Package epub builds clean EPUB3 output from a model.Book: chapter splitting,
-// semantic XHTML, nav.xhtml + toc.ncx, popup footnotes and Kindle-safe CSS.
+// Package epub builds clean EPUB 3 output from a model.Book: chapter splitting,
+// semantic XHTML, nav.xhtml + toc.ncx and footnotes marked with epub:type.
+// No CSS or fonts are embedded, so the reader's own typography applies.
 // See DESIGN.md §3. The build is two-pass to resolve cross-references.
 package epub
 
@@ -13,15 +14,9 @@ import (
 
 // Options controls EPUB generation (chapter split threshold, etc.).
 type Options struct {
-	// SplitThresholdBytes splits an over-large chapter file to keep Kindle happy.
-	// Zero means use the default. (Deep-splitting is a planned refinement;
-	// currently one file per top-level section.)
+	// SplitThresholdBytes splits an over-large chapter file into several
+	// documents. Zero means use the default.
 	SplitThresholdBytes int
-
-	// AllowHyphenation leaves the reader's own automatic hyphenation engine on.
-	// Default (false) disables it in the CSS, since it breaks words
-	// mid-syllable on some Kindle firmwares (see kindleCSS in opf.go).
-	AllowHyphenation bool
 }
 
 type builder struct {
@@ -67,9 +62,6 @@ func Build(b *model.Book, opts Options, w io.Writer) error {
 		return err
 	}
 	if err := write("OEBPS/toc.ncx", bd.renderNCX(pl)); err != nil {
-		return err
-	}
-	if err := write("OEBPS/style.css", kindleCSS(opts.AllowHyphenation)); err != nil {
 		return err
 	}
 	for _, d := range pl.docs {

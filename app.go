@@ -23,23 +23,19 @@ import (
 type App struct {
 	ctx  context.Context
 	mu   sync.Mutex
-	path string       // currently open FB2 path
-	book *model.Book  // corrected book from the last run (for export)
+	path string      // currently open FB2 path
+	book *model.Book // corrected book from the last run (for export)
 
 	// Generated cover state (see cover_app.go).
-	coverData        []byte           // last generated JPEG, nil if none
-	coverCT          string           // its content type
-	coverTpls        []cover.Template // templates from the wallpaper folder
-	coverIdx         int              // index of the template last used (-1 if none)
-	useGenCover      bool             // embed the generated cover on export
-	coverPlateEnabled bool            // draw title/author plate on generated cover (default true)
+	coverData         []byte           // last generated JPEG, nil if none
+	coverCT           string           // its content type
+	coverTpls         []cover.Template // templates from the wallpaper folder
+	coverIdx          int              // index of the template last used (-1 if none)
+	useGenCover       bool             // embed the generated cover on export
+	coverPlateEnabled bool             // draw title/author plate on generated cover (default true)
 
 	// Edited metadata, applied to the export copy (see meta_app.go). nil = none.
 	metaEdit *MetaEdit
-
-	// allowHyphenation leaves the reader's own hyphenation engine on for the
-	// exported EPUB. Default false matches the current Kindle-safe CSS.
-	allowHyphenation bool
 
 	// previewPages is the flattened, paginated preview of the current book
 	// (see preview.go). Rebuilt whenever a.book is (re)assigned in run().
@@ -169,36 +165,15 @@ func (a *App) Export() (string, error) {
 	}
 	exportBook := a.prepareExportBook(book)
 
-	a.mu.Lock()
-	allowHyphenation := a.allowHyphenation
-	a.mu.Unlock()
-
 	w, err := os.Create(out)
 	if err != nil {
 		return "", err
 	}
 	defer w.Close()
-	if err := epub.Build(exportBook, epub.Options{AllowHyphenation: allowHyphenation}, w); err != nil {
+	if err := epub.Build(exportBook, epub.Options{}, w); err != nil {
 		return "", fmt.Errorf("сборка EPUB: %w", err)
 	}
 	return out, nil
-}
-
-// GetHyphenation reports whether the reader's own automatic hyphenation is
-// left enabled on export (default: disabled, since it breaks words
-// mid-syllable on some Kindle firmwares).
-func (a *App) GetHyphenation() bool {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	return a.allowHyphenation
-}
-
-// SetHyphenation toggles whether the reader's own automatic hyphenation is
-// left enabled on export.
-func (a *App) SetHyphenation(allow bool) {
-	a.mu.Lock()
-	a.allowHyphenation = allow
-	a.mu.Unlock()
 }
 
 // PreviewPageView is one paginated preview page sent to the frontend.

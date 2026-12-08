@@ -30,10 +30,6 @@ export function GetCoverPlate() {
   return window['go']['main']['App']['GetCoverPlate']();
 }
 
-export function GetHyphenation() {
-  return window['go']['main']['App']['GetHyphenation']();
-}
-
 export function GetMetadata() {
   return window['go']['main']['App']['GetMetadata']();
 }
@@ -60,10 +56,6 @@ export function SearchPreview(arg1) {
 
 export function SetCoverPlate(arg1) {
   return window['go']['main']['App']['SetCoverPlate'](arg1);
-}
-
-export function SetHyphenation(arg1) {
-  return window['go']['main']['App']['SetHyphenation'](arg1);
 }
 
 export function SetMetadata(arg1) {

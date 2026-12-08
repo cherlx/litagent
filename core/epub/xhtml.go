@@ -15,7 +15,6 @@ func (b *builder) renderDoc(pl *plan, d *doc) string {
 	w.WriteString("<head>\n")
 	w.WriteString(`<meta charset="utf-8"/>` + "\n")
 	w.WriteString("<title>" + escText(d.title) + "</title>\n")
-	w.WriteString(`<link rel="stylesheet" type="text/css" href="../style.css"/>` + "\n")
 	w.WriteString("</head>\n<body>\n")
 
 	r := &renderer{b: b, pl: pl, file: d.file, w: &w, chapter: d.kind == kindChapter}
@@ -182,11 +181,11 @@ func (r *renderer) renderBlock(b model.Block) {
 		r.renderInlines(n.Inlines)
 		r.w.WriteString("</p>\n")
 	case *model.Subtitle:
-		r.w.WriteString(`<p class="subtitle">`)
+		r.w.WriteString(`<p class="subtitle"><strong>`)
 		r.renderInlines(n.Inlines)
-		r.w.WriteString("</p>\n")
+		r.w.WriteString("</strong></p>\n")
 	case *model.EmptyLine:
-		r.w.WriteString(`<div class="empty-line"></div>` + "\n")
+		r.w.WriteString(`<p class="empty-line">&#160;</p>` + "\n")
 	case *model.Poem:
 		r.renderPoem(n)
 	case *model.Cite:
@@ -195,10 +194,10 @@ func (r *renderer) renderBlock(b model.Block) {
 		r.renderTextAuthor(n.TextAuthor)
 		r.w.WriteString("</blockquote>\n")
 	case *model.Epigraph:
-		r.w.WriteString(`<div class="epigraph">` + "\n")
+		r.w.WriteString(`<blockquote class="epigraph">` + "\n")
 		r.renderBlocks(n.Content)
 		r.renderTextAuthor(n.TextAuthor)
-		r.w.WriteString("</div>\n")
+		r.w.WriteString("</blockquote>\n")
 	case *model.Annotation:
 		r.w.WriteString(`<div class="annotation">` + "\n")
 		r.renderBlocks(n.Content)
@@ -256,9 +255,6 @@ func (r *renderer) renderTable(t *model.Table) {
 			}
 			if c.RowSpan > 1 {
 				r.w.WriteString(` rowspan="` + itoa(c.RowSpan) + `"`)
-			}
-			if c.Align != "" {
-				r.w.WriteString(` style="text-align:` + escAttr(c.Align) + `"`)
 			}
 			r.w.WriteString(">")
 			r.renderInlines(c.Inlines)
