@@ -1,7 +1,7 @@
-# litagent — редактор и конвертер FB2/EPUB для Kindle
+# litagent — редактор и конвертер FB2/EPUB в чистый EPUB 3.3
 
-**Конвертирует FB2 в чистый EPUB3 для Kindle, редактирует EPUB и чинит типографику.** Портативное офлайн-приложение для Windows.
-*Convert FB2 to EPUB for Kindle, edit EPUB metadata and typography — offline FB2/EPUB → EPUB3 converter.*
+**Собирает FB2/EPUB в корректный EPUB 3.3 без встроенных стилей и шрифтов, редактирует EPUB и чинит типографику.** Портативное офлайн-приложение для Windows.
+*Convert FB2/EPUB into clean EPUB 3.3 without embedded CSS or fonts, edit metadata and typography — offline desktop app.*
 
 Сделано на [Wails](https://wails.io): ядро на Go + интерфейс на Svelte. Без облака, без установки, без регистрации — один `.exe`.
 
@@ -26,15 +26,16 @@
 
 ## Зачем это нужно
 
-FB2 — основной формат рунета, но Kindle его не читает, а *Send to Kindle* принимает EPUB. Просто переименовать или сконвертировать «в лоб» мало: FB2-файлы (особенно из сканов и OCR) часто содержат типографский мусор — двойные пробелы, дефисы вместо тире, прямые кавычки, разорванные переносами слова, битую кодировку windows-1251.
+FB2 — основной формат рунета, но современные читалки его не открывают, а EPUB читают все. Просто переименовать или сконвертировать «в лоб» мало: FB2-файлы (особенно из сканов и OCR) часто содержат типографский мусор — двойные пробелы, дефисы вместо тире, прямые кавычки, разорванные переносами слова, битую кодировку windows-1251.
 
-**litagent** приводит текст в порядок и собирает из него аккуратный EPUB3, готовый для Kindle. Также открывает готовые EPUB для редактирования метаданных и обложки.
+**litagent** приводит текст в порядок и собирает из него корректный EPUB 3.3 — без встроенного CSS, шрифтов и лишних файлов, чтобы оформлением занималась сама читалка (KOReader, Kindle и другие). Также открывает готовые EPUB для редактирования метаданных и обложки.
 
 Что он делает:
 
-- **Открывает FB2 и EPUB** — редактирование метаданных, обложки и исправление опечаток в обоих форматах. У EPUB сохраняются оглавление, сноски, иллюстрации, форматирование и метаданные; издательское оформление заменяется Kindle-safe CSS.
+- **Открывает FB2 и EPUB** — редактирование метаданных, обложки и исправление опечаток в обоих форматах. У EPUB сохраняются оглавление, сноски, иллюстрации, форматирование и метаданные; издательское оформление не переносится.
 - **Чинит типографику** по набору правил — пробелы, тире, кавычки-«ёлочки», многоточия, неразрывные пробелы (предлоги, инициалы, числа), склейку переносов, OCR-артефакты.
-- **Конвертирует в качественный EPUB3** — корректная разбивка на главы, рабочая навигация (nav + ncx), всплывающие сноски на Kindle, аккуратный Kindle-safe CSS, обложка.
+- **Конвертирует в чистый EPUB 3.3** — корректная разбивка на главы, рабочая навигация (nav + ncx), сноски `epub:type`, семантическая разметка без стилей, обложка.
+- **Проверяет результат** — собственный lint, самопроверка экспорта и (опционально) официальный EPUBCheck 5.3.0.
 - **Показывает все правки** сгруппированными по правилам — ничего не применяется «вслепую», каждое изменение можно отключить.
 - **Генерирует обложки** из шаблонов — можно выбрать с текстом (название + автор) или без (только фон).
 - **Редактирует метаданные** — название, авторы, переводчики, серия, издатель, аннотация.
@@ -45,11 +46,11 @@ FB2 — основной формат рунета, но Kindle его не чи
 
 ## ❓ FAQ
 
-**Как конвертировать FB2 в EPUB для Kindle?**
-Скачайте `litagent.exe`, откройте FB2 или EPUB кнопкой «Открыть FB2/EPUB…», при желании просмотрите правки и метаданные, нажмите «Собрать EPUB…». Получившийся `.epub` отправьте на Kindle через *Send to Kindle* (приложение, e-mail или USB).
+**Как конвертировать FB2 в EPUB?**
+Скачайте `litagent.exe`, откройте FB2 или EPUB кнопкой «Открыть FB2/EPUB…», при желании просмотрите правки и метаданные, нажмите «Собрать EPUB…». Получившийся `.epub` откройте в любой читалке — KOReader, Kindle (через *Send to Kindle*), PocketBook и т. п.
 
 **Чем отличается от Calibre?**
-Calibre — большой комбайн-библиотека. litagent — узкий инструмент под сценарий «FB2/EPUB → хороший EPUB для Kindle» с упором на **чистку русской типографики** и **Kindle-заточку** (всплывающие сноски, безопасный CSS). Он портативный (один `.exe`, без установки) и показывает каждую правку с возможностью отката. См. таблицу ниже.
+Calibre — большой комбайн-библиотека. litagent — узкий инструмент под сценарий «FB2/EPUB → корректный EPUB 3.3» с упором на **чистку русской типографики** и **соответствие спецификации** (валидная навигация, сноски `epub:type`, отсутствие встроенного CSS). Он портативный (один `.exe`, без установки) и показывает каждую правку с возможностью отката. См. таблицу ниже.
 
 **Работает офлайн?**
 Да, полностью. Ничего не загружается в сеть, файлы не покидают компьютер. Подходит для личной конвертации своих/легальных книг.
@@ -69,9 +70,9 @@ EPUB с DRM не поддерживаются — приложение выда�
 
 | | **litagent** | **Calibre** |
 |---|---|---|
-| Фокус | FB2/EPUB → EPUB для Kindle | универсальная библиотека/конвертер |
+| Фокус | FB2/EPUB → чистый EPUB 3.3 | универсальная библиотека/конвертер |
 | Чистка русской типографики | ✅ ядро продукта, правила с диффом | ⚠️ базовая, без явного контроля |
-| Kindle-заточка (всплывающие сноски, safe CSS) | ✅ | частично |
+| Соответствие EPUB 3.3 (без CSS, валидная навигация, сноски) | ✅ + проверка EPUBCheck | частично |
 | Видно каждую правку / можно откатить | ✅ | ❌ |
 | Редактирование EPUB метаданных | ✅ | ✅ |
 | Генерация обложки с настройками | ✅ (с/без текста) | ❌ |
@@ -79,7 +80,7 @@ EPUB с DRM не поддерживаются — приложение выда�
 | Офлайн | ✅ | ✅ |
 | Форматов на входе | FB2, EPUB | много |
 
-Коротко: нужен один аккуратный EPUB из FB2/EPUB под Kindle с чистой типографикой — litagent; нужна библиотека и конвертация десятков форматов — Calibre.
+Коротко: нужен один корректный EPUB 3.3 из FB2/EPUB с чистой типографикой — litagent; нужна библиотека и конвертация десятков форматов — Calibre.
 
 ---
 
@@ -109,7 +110,7 @@ EPUB с DRM не поддерживаются — приложение выда�
 - **Другой шаблон** — выбирает другой случайный фон.
 - **Использовать в EPUB** — галочка, подставлять ли сгенерированную обложку при сборке.
 
-По умолчанию обложка сохраняет **размер и пропорции** исходного шаблона — подбирайте картинки под экран вашего Kindle (например 600×800), чтобы не было чёрных полос.
+По умолчанию обложка сохраняет **размер и пропорции** исходного шаблона — подбирайте картинки под экран вашей читалки (например 600×800), чтобы не было чёрных полос.
 
 Тонкая настройка (необязательно) — файл `wallpaper/cover.json`. Поля `width`/`height` можно не указывать (берётся размер шаблона) либо задать, чтобы привести все обложки к одному размеру:
 
@@ -177,11 +178,11 @@ Runtime собирается из JDK через `jlink` и не хранитс�
 <details>
 <summary><b>🇬🇧 In English</b></summary>
 
-### litagent — FB2/EPUB to EPUB converter and editor for Kindle
+### litagent — FB2/EPUB to clean EPUB 3.3 converter and editor
 
-**litagent** turns FB2 e-books into clean **EPUB3** files ready for Kindle, edits EPUB metadata and covers, and fixes typography along the way. It's a portable, offline desktop app for Windows (Go core + Svelte UI, built with [Wails](https://wails.io)) — no cloud, no install, no signup.
+**litagent** turns FB2 and EPUB books into clean **EPUB 3.3** files without embedded CSS or fonts, so the reader (KOReader, Kindle, PocketBook, …) applies its own typography. It edits EPUB metadata and covers and fixes typography along the way. Portable, offline desktop app for Windows (Go core + Svelte UI, built with [Wails](https://wails.io)) — no cloud, no install, no signup.
 
-Why: FB2 is the dominant Russian-language e-book format, but Kindle can't read it (*Send to Kindle* wants EPUB). FB2 files — especially OCR'd ones — carry typographic noise (double spaces, hyphens instead of dashes, straight quotes, broken hyphenation). litagent cleans the text and builds a tidy EPUB3 with working navigation, Kindle pop-up footnotes, a Kindle-safe CSS, and an optional generated cover. Every edit is grouped by rule and can be toggled off — nothing is applied blindly.
+Why: FB2 is the dominant Russian-language e-book format, but most readers do not open it while all of them open EPUB. FB2 files — especially OCR'd ones — carry typographic noise (double spaces, hyphens instead of dashes, straight quotes, broken hyphenation). litagent cleans the text and builds a tidy EPUB 3.3 with valid navigation, `epub:type` footnotes, semantic markup and no stylesheet, plus an optional generated cover. Every edit is grouped by rule and can be toggled off — nothing is applied blindly. The result can be checked with the bundled official EPUBCheck 5.3.0.
 
 **Note:** input formats are **FB2 and EPUB**, and the typography engine targets **Russian** text. English and additional input formats (TXT/DOCX) are on the roadmap but not yet implemented. DRM-protected EPUBs are not supported.
 
@@ -191,6 +192,6 @@ Why: FB2 is the dominant Russian-language e-book format, but Kindle can't read i
 
 ---
 
-<sub>Ключевые слова: конвертер FB2 в EPUB, fb2 to epub, fb2 epub kindle, конвертировать fb2 для kindle, как читать fb2 на kindle, fb2 to epub converter, fb2 epub windows, send to kindle, ebook converter, чистка типографики, fb2 конвертер, fb2 to epub kindle.</sub>
+<sub>Ключевые слова: конвертер FB2 в EPUB, fb2 to epub, fb2 epub 3, epub 3.3, epubcheck, koreader, конвертер fb2, fb2 to epub converter, fb2 epub windows, ebook converter, чистка типографики; совместим с Kindle и Send to Kindle.</sub>
 
 > ⚖️ Инструмент предназначен для **личной** конвертации своих и легально приобретённых книг.

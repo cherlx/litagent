@@ -85,7 +85,7 @@ func (a *App) applyMetaEdit(cp *model.Book) {
 	if name := strings.TrimSpace(e.SeriesName); name != "" {
 		cp.Meta.Sequence = &model.Sequence{Name: name, Number: strings.TrimSpace(e.SeriesNumber)}
 	} else {
-		cp.Meta.Sequence = nil // no series → clean Kindle listing
+		cp.Meta.Sequence = nil // no series → keeps the library listing clean
 	}
 
 	if ann := strings.TrimSpace(e.Annotation); ann != "" {
