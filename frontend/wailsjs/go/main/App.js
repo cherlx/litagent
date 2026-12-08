@@ -26,6 +26,10 @@ export function Export() {
   return window['go']['main']['App']['Export']();
 }
 
+export function FixEPUB(arg1) {
+  return window['go']['main']['App']['FixEPUB'](arg1);
+}
+
 export function GenerateCover(arg1) {
   return window['go']['main']['App']['GenerateCover'](arg1);
 }
@@ -40,6 +44,10 @@ export function GetMetadata() {
 
 export function Open() {
   return window['go']['main']['App']['Open']();
+}
+
+export function OpenPath(arg1) {
+  return window['go']['main']['App']['OpenPath'](arg1);
 }
 
 export function PreviewInfo() {

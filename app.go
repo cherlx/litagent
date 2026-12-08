@@ -163,6 +163,21 @@ func (a *App) Open() (*LoadResult, error) {
 	if path == "" {
 		return nil, nil // user cancelled
 	}
+	return a.loadPath(path)
+}
+
+// OpenPath opens a known file — the repaired EPUB offered after a fix — without a
+// dialog; otherwise behaviour matches Open.
+func (a *App) OpenPath(path string) (*LoadResult, error) {
+	if strings.TrimSpace(path) == "" {
+		return nil, fmt.Errorf("файл не выбран")
+	}
+	return a.loadPath(path)
+}
+
+// loadPath makes path the current file: it resets the per-book export state
+// (cover, metadata edit) and runs every rule.
+func (a *App) loadPath(path string) (*LoadResult, error) {
 	a.mu.Lock()
 	a.path = path
 	// Reset per-book export state for the newly opened file.
