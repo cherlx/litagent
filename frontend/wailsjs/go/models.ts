@@ -93,6 +93,7 @@ export namespace main {
 	    total: number;
 	    truncated: boolean;
 	    guardRejected: number;
+	    warnings: string[];
 
 	    static createFrom(source: any = {}) {
 	        return new LoadResult(source);
@@ -108,6 +109,7 @@ export namespace main {
 	        this.total = source["total"];
 	        this.truncated = source["truncated"];
 	        this.guardRejected = source["guardRejected"];
+	        this.warnings = source["warnings"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

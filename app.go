@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"os"
@@ -92,6 +93,9 @@ type LoadResult struct {
 	// GuardRejected counts text runs a guarded rule tried to damage and the
 	// guard reverted (DESIGN §4.5).
 	GuardRejected int `json:"guardRejected"`
+
+	// Warnings lists model-level defects that would hurt the built EPUB.
+	Warnings []string `json:"warnings"`
 }
 
 // perRuleCap limits how many example findings of each rule are sent to the UI.
@@ -169,15 +173,85 @@ func (a *App) Export() (string, error) {
 	}
 	exportBook := a.prepareExportBook(book)
 
-	w, err := os.Create(out)
-	if err != nil {
-		return "", err
-	}
-	defer w.Close()
-	if err := epub.Build(exportBook, epub.Options{}, w); err != nil {
+	var buf bytes.Buffer
+	if err := epub.Build(exportBook, epub.Options{}, &buf); err != nil {
 		return "", fmt.Errorf("сборка EPUB: %w", err)
 	}
+	if err := selfCheck(exportBook, buf.Bytes()); err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(out, buf.Bytes(), 0o644); err != nil {
+		return "", err
+	}
 	return out, nil
+}
+
+// selfCheck re-parses the built EPUB and compares structure with the source
+// model: a mismatch means the export silently lost content, so the file is not
+// written at all.
+func selfCheck(book *model.Book, raw []byte) error {
+	reparsed, err := epub.Parse(bytes.NewReader(raw))
+	if err != nil {
+		return fmt.Errorf("самопроверка: не удалось прочитать собранный EPUB: %w", err)
+	}
+	gotSections, gotNoterefs := countBook(reparsed)
+	wantSections, wantNoterefs := countBook(book)
+	if gotSections != wantSections || gotNoterefs != wantNoterefs {
+		return fmt.Errorf(
+			"самопроверка не пройдена: абзацев %d (ожидалось %d), сносок %d (ожидалось %d); файл не записан",
+			gotSections, wantSections, gotNoterefs, wantNoterefs)
+	}
+	return nil
+}
+
+// countBook counts text paragraphs and footnote references. Paragraphs are a
+// stable invariant: the cover and front matter may add sections, but they do
+// not add text paragraphs that were not in the source.
+func countBook(book *model.Book) (paragraphs, noterefs int) {
+	var walkInlines func([]model.Inline)
+	walkInlines = func(xs []model.Inline) {
+		for _, x := range xs {
+			switch n := x.(type) {
+			case *model.Link:
+				if n.Note {
+					noterefs++
+				}
+				walkInlines(n.Children)
+			case *model.Styled:
+				walkInlines(n.Children)
+			}
+		}
+	}
+	var walkBlocks func([]model.Block)
+	walkBlocks = func(bs []model.Block) {
+		for _, b := range bs {
+			if p, ok := b.(*model.Paragraph); ok {
+				paragraphs++
+				walkInlines(p.Inlines)
+			}
+		}
+	}
+	var walkSection func(*model.Section)
+	walkSection = func(s *model.Section) {
+		walkBlocks(s.Title)
+		walkBlocks(s.Content)
+		for _, c := range s.Children {
+			walkSection(c)
+		}
+	}
+	for _, b := range book.Bodies {
+		walkBlocks(b.Title)
+		walkBlocks(b.Epigraph)
+		for _, s := range b.Sections {
+			walkSection(s)
+		}
+	}
+	if book.Notes != nil {
+		for _, s := range book.Notes.Sections {
+			walkSection(s)
+		}
+	}
+	return paragraphs, noterefs
 }
 
 // PreviewPageView is one paginated preview page sent to the frontend.
@@ -346,6 +420,20 @@ func (a *App) run(enabled []string) (*LoadResult, error) {
 	return buildResult(path, book, findings, enabledSet, eng.GuardRejected()), nil
 }
 
+// lintMessages converts model issues into the strings shown in the UI.
+func lintMessages(book *model.Book) []string {
+	issues := epub.Lint(book)
+	out := make([]string, 0, len(issues))
+	for _, i := range issues {
+		prefix := "• "
+		if i.Severity == "error" {
+			prefix = "✕ "
+		}
+		out = append(out, prefix+i.Message)
+	}
+	return out
+}
+
 func buildResult(path string, book *model.Book, findings []rules.Finding, enabled map[string]bool, guardRejected int) *LoadResult {
 	counts := make(map[string]int)
 	for _, f := range findings {
@@ -392,6 +480,7 @@ func buildResult(path string, book *model.Book, findings []rules.Finding, enable
 		Total:         len(findings),
 		Truncated:     len(findings) > len(views),
 		GuardRejected: guardRejected,
+		Warnings:      lintMessages(book),
 	}
 }
 

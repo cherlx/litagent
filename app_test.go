@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"strings"
 	"testing"
 
+	"litagent/core/epub"
 	"litagent/core/model"
 	"litagent/core/rules"
 )
@@ -83,6 +85,45 @@ func TestPreviewHTML(t *testing.T) {
 	}
 	if !strings.Contains(htm, "<p>") || !strings.Contains(htm, "первый") {
 		t.Errorf("preview missing paragraph text:\n%s", htm)
+	}
+}
+
+func TestSelfCheckPassesOnBuiltBook(t *testing.T) {
+	a := NewApp()
+	a.path = sampleFB2
+	if _, err := a.run(rules.AllRuleIDs()); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+
+	a.mu.Lock()
+	book := a.book
+	a.mu.Unlock()
+
+	var buf bytes.Buffer
+	if err := epub.Build(book, epub.Options{}, &buf); err != nil {
+		t.Fatalf("build: %v", err)
+	}
+	if err := selfCheck(book, buf.Bytes()); err != nil {
+		t.Errorf("self-check failed on a valid export: %v", err)
+	}
+}
+
+func TestSelfCheckDetectsLostStructure(t *testing.T) {
+	book := &model.Book{Bodies: []*model.Body{{Sections: []*model.Section{
+		{Title: []model.Block{&model.Paragraph{Inlines: []model.Inline{&model.Text{Value: "Глава"}}}},
+			Content: []model.Block{&model.Paragraph{Inlines: []model.Inline{&model.Text{Value: "Текст."}}}}},
+	}}}}
+	var buf bytes.Buffer
+	if err := epub.Build(book, epub.Options{}, &buf); err != nil {
+		t.Fatalf("build: %v", err)
+	}
+	// A book with an extra section must not match the built bytes.
+	book.Bodies[0].Sections = append(book.Bodies[0].Sections, &model.Section{
+		Title:   []model.Block{&model.Paragraph{Inlines: []model.Inline{&model.Text{Value: "Вторая"}}}},
+		Content: []model.Block{&model.Paragraph{Inlines: []model.Inline{&model.Text{Value: "Текст."}}}},
+	})
+	if err := selfCheck(book, buf.Bytes()); err == nil {
+		t.Error("self-check accepted an export that lost a section")
 	}
 }
 
