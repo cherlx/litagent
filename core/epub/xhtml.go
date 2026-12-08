@@ -18,7 +18,7 @@ func (b *builder) renderDoc(pl *plan, d *doc) string {
 	w.WriteString(`<link rel="stylesheet" type="text/css" href="../style.css"/>` + "\n")
 	w.WriteString("</head>\n<body>\n")
 
-	r := &renderer{b: b, pl: pl, file: d.file, w: &w}
+	r := &renderer{b: b, pl: pl, file: d.file, w: &w, chapter: d.kind == kindChapter}
 	switch d.kind {
 	case kindCover:
 		r.renderCover()
@@ -35,10 +35,11 @@ func (b *builder) renderDoc(pl *plan, d *doc) string {
 }
 
 type renderer struct {
-	b    *builder
-	pl   *plan
-	file string
-	w    *strings.Builder
+	b       *builder
+	pl      *plan
+	file    string
+	chapter bool
+	w       *strings.Builder
 }
 
 func (r *renderer) renderCover() {
@@ -67,6 +68,9 @@ func (r *renderer) renderSection(sec *model.Section) {
 	r.w.WriteString("<section")
 	if frag := r.pl.fragOf[sec]; frag != "" {
 		r.w.WriteString(` id="` + frag + `"`)
+	}
+	if r.chapter && len(sec.Title) > 0 {
+		r.w.WriteString(` epub:type="chapter"`)
 	}
 	r.w.WriteString(">\n")
 
