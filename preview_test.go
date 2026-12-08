@@ -53,6 +53,24 @@ func TestBuildPreviewPages_FrontMatter(t *testing.T) {
 // TestBuildPreviewPages_ContainerThenChildren is the regression test for the
 // originally-reported bug: a wrapper section with no own content and several
 // nested chapters must NOT dump every chapter onto one page.
+func TestBuildPreviewPages_SectionImage(t *testing.T) {
+	book := &model.Book{Bodies: []*model.Body{{Sections: []*model.Section{{
+		ID:    "ch1",
+		Title: previewTitle("Глава"),
+		Image: &model.Image{Href: "pic.png"},
+		Content: []model.Block{
+			previewPara("Текст."),
+		},
+	}}}}}
+	pages, _ := buildPreviewPages(book)
+	if len(pages) != 1 {
+		t.Fatalf("pages = %d, want 1", len(pages))
+	}
+	if !strings.Contains(pages[0].html, "[изображение]") {
+		t.Errorf("section image not previewed: %q", pages[0].html)
+	}
+}
+
 func TestBuildPreviewPages_ContainerThenChildren(t *testing.T) {
 	wrapper := &model.Section{
 		Title: previewTitle("Часть первая"),

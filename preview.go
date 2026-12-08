@@ -36,7 +36,7 @@ func buildPreviewPages(book *model.Book) ([]previewPage, []previewTOCEntry) {
 			if len(body.Epigraph) > 0 {
 				epi = [][]model.Block{body.Epigraph}
 			}
-			pages, toc = appendSectionPage(pages, toc, 0, body.Title, epi, nil, nil)
+			pages, toc = appendSectionPage(pages, toc, 0, body.Title, epi, body.Image, nil, nil)
 		}
 		for _, sec := range body.Sections {
 			pages, toc = flattenSection(sec, 0, pages, toc)
@@ -48,7 +48,7 @@ func buildPreviewPages(book *model.Book) ([]previewPage, []previewTOCEntry) {
 // flattenSection appends sec's own page, then each child section's page(s) in
 // document order.
 func flattenSection(sec *model.Section, level int, pages []previewPage, toc []previewTOCEntry) ([]previewPage, []previewTOCEntry) {
-	pages, toc = appendSectionPage(pages, toc, level, sec.Title, sec.Epigraphs, sec.Annotation, sec.Content)
+	pages, toc = appendSectionPage(pages, toc, level, sec.Title, sec.Epigraphs, sec.Image, sec.Annotation, sec.Content)
 	for _, c := range sec.Children {
 		pages, toc = flattenSection(c, level+1, pages, toc)
 	}
@@ -56,15 +56,16 @@ func flattenSection(sec *model.Section, level int, pages []previewPage, toc []pr
 }
 
 // appendSectionPage renders one section/body page — header (title + epigraphs +
-// annotation) followed by its content — and appends the matching TOC entry.
-func appendSectionPage(pages []previewPage, toc []previewTOCEntry, level int, title []model.Block, epigraphs [][]model.Block, annotation, content []model.Block) ([]previewPage, []previewTOCEntry) {
+// image + annotation) followed by its content — and appends the matching TOC
+// entry. The order mirrors the EPUB renderer (xhtml.go).
+func appendSectionPage(pages []previewPage, toc []previewTOCEntry, level int, title []model.Block, epigraphs [][]model.Block, image *model.Image, annotation, content []model.Block) ([]previewPage, []previewTOCEntry) {
 	label := previewBlocksText(title)
 	if label == "" {
 		label = "Без названия"
 	}
 
 	r := &previewRenderer{}
-	r.writeHeader(title, epigraphs, annotation)
+	r.writeHeader(title, epigraphs, image, annotation)
 	r.blocks(content)
 
 	toc = append(toc, previewTOCEntry{level: level, title: label, page: len(pages)})
@@ -78,7 +79,7 @@ type previewRenderer struct {
 
 // writeHeader renders a section/body's title (as a single fixed heading — a
 // per-depth h1..h6 no longer carries meaning), its epigraphs and its annotation.
-func (r *previewRenderer) writeHeader(title []model.Block, epigraphs [][]model.Block, annotation []model.Block) {
+func (r *previewRenderer) writeHeader(title []model.Block, epigraphs [][]model.Block, image *model.Image, annotation []model.Block) {
 	if len(title) > 0 {
 		r.w.WriteString("<h2>")
 		for i, b := range title {
@@ -95,6 +96,9 @@ func (r *previewRenderer) writeHeader(title []model.Block, epigraphs [][]model.B
 		r.w.WriteString(`<div class="epi">`)
 		r.blocks(ep)
 		r.w.WriteString("</div>")
+	}
+	if image != nil {
+		r.block(image)
 	}
 	if len(annotation) > 0 {
 		r.w.WriteString(`<div class="annotation">`)
