@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Open, Reload, Export, PreviewInfo, PreviewPage, SearchPreview, CoverInfo, GenerateCover, ApplyCover, ClearCover, GetMetadata, SetMetadata, CleanTitleTags, GetCoverPlate, SetCoverPlate, Version, CheckEPUB } from "../wailsjs/go/main/App";
+  import { Open, Reload, Export, PreviewInfo, PreviewPage, CoverInfo, GenerateCover, ApplyCover, ClearCover, GetMetadata, SetMetadata, CleanTitleTags, GetCoverPlate, SetCoverPlate, Version, CheckEPUB } from "../wailsjs/go/main/App";
   import type { main, epubcheck } from "../wailsjs/go/models";
   import { onMount } from "svelte";
 
@@ -16,11 +16,8 @@
   let previewTitle = "";
   let previewHtmlPage = "";
   let previewJumpInput = "";
-  let searchQuery = "";
-  let searchResults: main.PreviewSearchHit[] = [];
-  let searchTotal = 0;
-  let searchTruncated = false;
-  let searchActive = false;
+  let previewToc: main.PreviewTOCEntryView[] = [];
+  let previewMode: "toc" | "page" = "toc";
 
   let coverInfo: main.CoverInfoView | null = null;
   let genCoverUri = "";
@@ -145,6 +142,8 @@
     try {
       const info = await PreviewInfo();
       previewPageCount = info.pageCount;
+      previewToc = info.toc;
+      previewMode = "toc";
       applyPreviewPage(info.page);
     } catch (e) {
       errorMsg = String(e);
@@ -153,11 +152,17 @@
 
   async function loadPreviewPage(n: number) {
     if (n < 0 || n >= previewPageCount) return;
+    previewMode = "page";
     try {
       applyPreviewPage(await PreviewPage(n));
     } catch (e) {
       errorMsg = String(e);
     }
+  }
+
+  async function openPreviewPage(n: number) {
+    previewMode = "page";
+    await loadPreviewPage(n);
   }
 
   function prevPage() {
@@ -171,29 +176,6 @@
   function jumpToPage() {
     const n = parseInt(previewJumpInput, 10);
     if (!Number.isNaN(n)) loadPreviewPage(n - 1);
-  }
-
-  async function searchPreview() {
-    if (!searchQuery.trim()) return;
-    try {
-      const r = await SearchPreview(searchQuery);
-      searchResults = r.hits;
-      searchTotal = r.total;
-      searchTruncated = r.truncated;
-      searchActive = true;
-    } catch (e) {
-      errorMsg = String(e);
-    }
-  }
-
-  function clearSearch() {
-    searchActive = false;
-    searchResults = [];
-  }
-
-  async function goToSearchHit(hit: main.PreviewSearchHit) {
-    await loadPreviewPage(hit.page);
-    searchActive = false;
   }
 
   async function showPreview() {
@@ -219,11 +201,8 @@
         previewTitle = "";
         previewHtmlPage = "";
         previewJumpInput = "";
-        searchQuery = "";
-        searchResults = [];
-        searchActive = false;
-        searchTotal = 0;
-        searchTruncated = false;
+        previewToc = [];
+        previewMode = "toc";
 
         // подгрузить данные активной вкладки под новую книгу
         if (view === "meta") await showMeta();
@@ -249,10 +228,12 @@
       if (view === "preview") {
         const info = await PreviewInfo();
         previewPageCount = info.pageCount;
-        const target = Math.min(previewIndex, Math.max(previewPageCount - 1, 0));
-        if (target <= 0) applyPreviewPage(info.page);
-        else await loadPreviewPage(target);
-        if (searchActive && searchQuery.trim()) await searchPreview();
+        previewToc = info.toc;
+        if (previewMode === "page") {
+          const target = Math.min(previewIndex, Math.max(previewPageCount - 1, 0));
+          if (target <= 0) applyPreviewPage(info.page);
+          else await loadPreviewPage(target);
+        }
       }
     } catch (e) {
       errorMsg = String(e);
@@ -446,57 +427,50 @@
     {#if view === "preview"}
       <section class="preview-wrap">
         <div class="preview-bar toolbar">
-          <button class="small" on:click={prevPage} disabled={previewIndex <= 0}>‹ Пред.</button>
-          <span class="page-indicator">
-            Стр.
-            <input
-              class="page-input"
-              type="number"
-              min="1"
-              max={previewPageCount}
-              bind:value={previewJumpInput}
-              on:change={jumpToPage}
-              placeholder={String(previewIndex + 1)}
-            />
-            / {previewPageCount}
-          </span>
-          <button class="small" on:click={nextPage} disabled={previewIndex >= previewPageCount - 1}>След. ›</button>
-          {#if previewTitle}<span class="page-title" title={previewTitle}>{previewTitle}</span>{/if}
-          <div class="spacer"></div>
-          <input
-            class="search-input"
-            type="text"
-            placeholder="Поиск по тексту книги…"
-            bind:value={searchQuery}
-            on:keydown={(e) => {
-              if (e.key === "Enter") searchPreview();
-            }}
-          />
-          <button class="small" on:click={searchPreview} disabled={!searchQuery.trim()}>Найти</button>
-          {#if searchActive}<button class="small" on:click={clearSearch}>✕ сброс</button>{/if}
+          {#if previewMode === "page"}
+            <button class="small" on:click={() => (previewMode = "toc")}>← Оглавление</button>
+            <button class="small" on:click={prevPage} disabled={previewIndex <= 0}>‹ Пред.</button>
+            <span class="page-indicator">
+              Стр.
+              <input
+                class="page-input"
+                type="number"
+                min="1"
+                max={previewPageCount}
+                bind:value={previewJumpInput}
+                on:change={jumpToPage}
+                placeholder={String(previewIndex + 1)}
+              />
+              / {previewPageCount}
+            </span>
+            <button class="small" on:click={nextPage} disabled={previewIndex >= previewPageCount - 1}>След. ›</button>
+            {#if previewTitle}<span class="page-title" title={previewTitle}>{previewTitle}</span>{/if}
+          {:else}
+            <span class="page-title">Оглавление</span>
+            <span class="page-indicator">Глав: {previewToc.length}</span>
+          {/if}
         </div>
 
-        {#if searchActive}
-          <div class="search-results">
-            <div class="findings-head">
-              Найдено {searchResults.length} из {searchTotal}
-              {#if searchTruncated}(список усечён){/if}
-            </div>
-            {#if searchResults.length === 0}
-              <div class="none">Ничего не найдено.</div>
+        {#if previewMode === "toc"}
+          <section class="preview-toc">
+            {#if previewToc.length === 0}
+              <div class="none">Оглавление пусто.</div>
             {:else}
-              <ul class="shlist">
-                {#each searchResults as h}
+              <ul class="toc-list">
+                {#each previewToc as e}
                   <li>
-                    <button class="link shit" on:click={() => goToSearchHit(h)}>
-                      <span class="sec">стр. {h.page + 1}{h.title ? " · " + h.title : ""}</span>
-                      <code class="ctx">{ctxParts(h.context).pre}<mark>{ctxParts(h.context).mid}</mark>{ctxParts(h.context).post}</code>
+                    <button
+                      class="toc-item"
+                      style={`padding-left: ${14 + e.level * 18}px`}
+                      on:click={() => openPreviewPage(e.page)}
+                    >
+                      {e.title}
                     </button>
                   </li>
                 {/each}
               </ul>
             {/if}
-          </div>
+          </section>
         {:else}
           <section class="preview">{@html previewHtmlPage}</section>
         {/if}
@@ -964,44 +938,35 @@
     text-overflow: ellipsis;
     max-width: 30vw;
   }
-  .search-input {
-    background: #1b2735;
-    color: #e8edf2;
-    border: 1px solid #3a4d60;
-    border-radius: 6px;
-    padding: 6px 10px;
-    font: inherit;
-    min-width: 200px;
-  }
-  .search-input:focus {
-    outline: none;
-    border-color: #6cc6ff;
-  }
-  .search-results {
+  .preview-toc {
     flex: 1;
     overflow: auto;
     min-height: 0;
+    background: #11191f;
+    padding: 6px 0;
   }
-  ul.shlist {
+  ul.toc-list {
     list-style: none;
     margin: 0;
     padding: 0;
   }
-  ul.shlist li {
+  ul.toc-list li {
     border-bottom: 1px solid #243341;
   }
-  ul.shlist .link.shit {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
+  .toc-item {
+    display: block;
     width: 100%;
+    background: none;
+    border: none;
+    color: #dfe7ee;
+    font: inherit;
     text-align: left;
-    padding: 8px 14px;
-    color: inherit;
+    padding: 10px 14px;
+    cursor: pointer;
   }
-  ul.shlist .link.shit:hover {
+  .toc-item:hover {
     background: #1e2c3a;
+    color: #9fd0ff;
   }
 
   section.preview {

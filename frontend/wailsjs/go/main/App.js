@@ -54,10 +54,6 @@ export function Reload(arg1) {
   return window['go']['main']['App']['Reload'](arg1);
 }
 
-export function SearchPreview(arg1) {
-  return window['go']['main']['App']['SearchPreview'](arg1);
-}
-
 export function SetCoverPlate(arg1) {
   return window['go']['main']['App']['SetCoverPlate'](arg1);
 }

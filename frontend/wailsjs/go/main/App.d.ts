@@ -29,8 +29,6 @@ export function PreviewPage(arg1:number):Promise<main.PreviewPageView>;
 
 export function Reload(arg1:Array<string>):Promise<main.LoadResult>;
 
-export function SearchPreview(arg1:string):Promise<main.PreviewSearchResult>;
-
 export function SetCoverPlate(arg1:boolean):Promise<void>;
 
 export function SetMetadata(arg1:main.MetaEdit):Promise<void>;

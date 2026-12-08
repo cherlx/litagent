@@ -9,7 +9,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
@@ -40,9 +39,11 @@ type App struct {
 	// Edited metadata, applied to the export copy (see meta_app.go). nil = none.
 	metaEdit *MetaEdit
 
-	// previewPages is the flattened, paginated preview of the current book
-	// (see preview.go). Rebuilt whenever a.book is (re)assigned in run().
+	// previewPages is the flattened preview of the current book and previewTOC
+	// is its table of contents (see preview.go). Both are rebuilt whenever
+	// a.book is (re)assigned in run().
 	previewPages []previewPage
+	previewTOC   []previewTOCEntry
 }
 
 // Version returns the app's build version (see the package-level `version`
@@ -287,33 +288,20 @@ type PreviewPageView struct {
 	HTML  string `json:"html"`
 }
 
-// PreviewInfoView is returned by PreviewInfo: total page count plus page 0, so
-// the frontend can render the tab from a single round trip.
+// PreviewTOCEntryView is one line of the preview table of contents.
+type PreviewTOCEntryView struct {
+	Level int    `json:"level"` // 0 = top-level section
+	Title string `json:"title"`
+	Page  int    `json:"page"` // 0-based page index
+}
+
+// PreviewInfoView is returned by PreviewInfo: total page count, the table of
+// contents and page 0, so the frontend can render the tab from one round trip.
 type PreviewInfoView struct {
-	PageCount int             `json:"pageCount"`
-	Page      PreviewPageView `json:"page"`
+	PageCount int                   `json:"pageCount"`
+	TOC       []PreviewTOCEntryView `json:"toc"`
+	Page      PreviewPageView       `json:"page"`
 }
-
-// PreviewSearchHit is one search match, mirroring FindingView's ⟦⟧-context
-// convention so the frontend can reuse its existing highlight rendering.
-type PreviewSearchHit struct {
-	Page    int    `json:"page"` // 0-based page index to jump to
-	Title   string `json:"title"`
-	Context string `json:"context"`
-}
-
-// PreviewSearchResult is returned by SearchPreview.
-type PreviewSearchResult struct {
-	Hits      []PreviewSearchHit `json:"hits"`
-	Total     int                `json:"total"`
-	Truncated bool               `json:"truncated"`
-}
-
-// previewSearchPerPageCap/previewSearchTotalCap mirror perRuleCap's
-// cap-per-group-but-count-everything convention, with "page" as the grouping
-// axis, so one common word on one page can't crowd out matches elsewhere.
-const previewSearchPerPageCap = 20
-const previewSearchTotalCap = 300
 
 func (a *App) previewPage(page int) (*PreviewPageView, error) {
 	a.mu.Lock()
@@ -329,12 +317,13 @@ func (a *App) previewPage(page int) (*PreviewPageView, error) {
 	return &PreviewPageView{Index: page, Title: p.title, HTML: p.html}, nil
 }
 
-// PreviewInfo returns the total page count and the first page of the current
-// book's preview.
+// PreviewInfo returns the total page count, the table of contents and the first
+// page of the current book's preview.
 func (a *App) PreviewInfo() (*PreviewInfoView, error) {
 	a.mu.Lock()
 	book := a.book
 	count := len(a.previewPages)
+	entries := a.previewTOC
 	a.mu.Unlock()
 	if book == nil {
 		return nil, fmt.Errorf("нет открытой книги")
@@ -343,7 +332,11 @@ func (a *App) PreviewInfo() (*PreviewInfoView, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &PreviewInfoView{PageCount: count, Page: *page}, nil
+	toc := make([]PreviewTOCEntryView, len(entries))
+	for i, e := range entries {
+		toc[i] = PreviewTOCEntryView{Level: e.level, Title: e.title, Page: e.page}
+	}
+	return &PreviewInfoView{PageCount: count, TOC: toc, Page: *page}, nil
 }
 
 // PreviewPage returns one page (0-based) of the current book's preview.
@@ -355,48 +348,6 @@ func (a *App) PreviewPage(page int) (*PreviewPageView, error) {
 		return nil, fmt.Errorf("нет открытой книги")
 	}
 	return a.previewPage(page)
-}
-
-// SearchPreview finds query across every preview page (case-insensitive,
-// rune-safe) and returns capped, ⟦⟧-marked matches with their page index.
-func (a *App) SearchPreview(query string) (*PreviewSearchResult, error) {
-	a.mu.Lock()
-	book := a.book
-	pages := a.previewPages
-	a.mu.Unlock()
-	if book == nil {
-		return nil, fmt.Errorf("нет открытой книги")
-	}
-
-	q := []rune(strings.TrimSpace(query))
-	for i, r := range q {
-		q[i] = unicode.ToLower(r)
-	}
-	if len(q) == 0 {
-		return &PreviewSearchResult{}, nil
-	}
-
-	var hits []PreviewSearchHit
-	total := 0
-	for pi, p := range pages {
-		matches := foldIndexAllRunes(p.textRunes, q)
-		total += len(matches)
-		take := matches
-		if len(take) > previewSearchPerPageCap {
-			take = take[:previewSearchPerPageCap]
-		}
-		for _, rng := range take {
-			if len(hits) >= previewSearchTotalCap {
-				continue // keep scanning remaining pages so Total stays exact
-			}
-			hits = append(hits, PreviewSearchHit{
-				Page:    pi,
-				Title:   p.title,
-				Context: previewRuneContext(p.textRunes, rng[0], rng[1]),
-			})
-		}
-	}
-	return &PreviewSearchResult{Hits: hits, Total: total, Truncated: total > len(hits)}, nil
 }
 
 // --- internals -------------------------------------------------------------
@@ -440,7 +391,7 @@ func (a *App) run(enabled []string) (*LoadResult, error) {
 
 	a.mu.Lock()
 	a.book = book
-	a.previewPages = buildPreviewPages(book)
+	a.previewPages, a.previewTOC = buildPreviewPages(book)
 	a.mu.Unlock()
 
 	return buildResult(path, book, findings, enabledSet, eng.GuardRejected()), nil

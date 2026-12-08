@@ -26,7 +26,7 @@ func TestBuildPreviewPages_FrontMatter(t *testing.T) {
 		}},
 	}}}
 
-	pages := buildPreviewPages(book)
+	pages, toc := buildPreviewPages(book)
 	if len(pages) != 2 {
 		t.Fatalf("pages = %d, want 2", len(pages))
 	}
@@ -38,6 +38,15 @@ func TestBuildPreviewPages_FrontMatter(t *testing.T) {
 	}
 	if !strings.Contains(pages[1].html, "Часть первая") || !strings.Contains(pages[1].html, "Текст части") {
 		t.Errorf("section page missing its own content:\n%s", pages[1].html)
+	}
+	if len(toc) != 2 {
+		t.Fatalf("toc = %d, want 2", len(toc))
+	}
+	if toc[0].title != "Стивен Фрай" || toc[0].page != 0 || toc[0].level != 0 {
+		t.Errorf("toc[0] = %+v", toc[0])
+	}
+	if toc[1].title != "Часть первая" || toc[1].page != 1 || toc[1].level != 0 {
+		t.Errorf("toc[1] = %+v", toc[1])
 	}
 }
 
@@ -54,7 +63,7 @@ func TestBuildPreviewPages_ContainerThenChildren(t *testing.T) {
 	}
 	book := &model.Book{Bodies: []*model.Body{{Sections: []*model.Section{wrapper}}}}
 
-	pages := buildPreviewPages(book)
+	pages, toc := buildPreviewPages(book)
 	if len(pages) != 3 {
 		t.Fatalf("pages = %d, want 3", len(pages))
 	}
@@ -83,102 +92,83 @@ func TestBuildPreviewPages_ContainerThenChildren(t *testing.T) {
 	if strings.Contains(p2, "Глава 1") {
 		t.Errorf("page 2 should not contain chapter 1:\n%s", p2)
 	}
+
+	want := []previewTOCEntry{
+		{level: 0, title: "Часть первая", page: 0},
+		{level: 1, title: "Глава 1", page: 1},
+		{level: 1, title: "Глава 2", page: 2},
+	}
+	if len(toc) != len(want) {
+		t.Fatalf("toc = %d entries, want %d", len(toc), len(want))
+	}
+	for i := range want {
+		if toc[i] != want[i] {
+			t.Errorf("toc[%d] = %+v, want %+v", i, toc[i], want[i])
+		}
+	}
 }
 
-func TestBuildPreviewPages_OversizedSectionSubChunked(t *testing.T) {
-	const n = previewPageBlockTarget + 50
+// TestBuildPreviewPages_LargeSectionIsOnePage: a long chapter is not split into
+// sub-pages — opening it shows the whole section.
+func TestBuildPreviewPages_LargeSectionIsOnePage(t *testing.T) {
+	const n = 1000
 	content := make([]model.Block, n)
 	for i := range n {
-		content[i] = previewPara(fmt.Sprintf("para-%03d", i))
+		content[i] = previewPara(fmt.Sprintf("para-%04d", i))
 	}
 	book := &model.Book{Bodies: []*model.Body{{Sections: []*model.Section{{
 		Title:   previewTitle("Большая глава"),
 		Content: content,
 	}}}}}
 
-	pages := buildPreviewPages(book)
-	if len(pages) != 2 {
-		t.Fatalf("pages = %d, want 2", len(pages))
+	pages, toc := buildPreviewPages(book)
+	if len(pages) != 1 || len(toc) != 1 {
+		t.Fatalf("pages = %d, toc = %d, want 1/1", len(pages), len(toc))
 	}
-	if !strings.HasSuffix(pages[0].title, " (1/2)") {
-		t.Errorf("page 0 title = %q, want suffix \" (1/2)\"", pages[0].title)
+	if !strings.Contains(pages[0].html, "para-0000") {
+		t.Error("first paragraph missing")
 	}
-	if !strings.HasSuffix(pages[1].title, " (2/2)") {
-		t.Errorf("page 1 title = %q, want suffix \" (2/2)\"", pages[1].title)
-	}
-
-	last := fmt.Sprintf("para-%03d", previewPageBlockTarget-1)
-	first := fmt.Sprintf("para-%03d", previewPageBlockTarget)
-	if !strings.Contains(pages[0].html, last) || strings.Contains(pages[0].html, first) {
-		t.Errorf("page 0 should end at %s and not include %s:\n%s", last, first, pages[0].html)
-	}
-	if !strings.Contains(pages[1].html, first) || strings.Contains(pages[1].html, last) {
-		t.Errorf("page 1 should start at %s and not include %s:\n%s", first, last, pages[1].html)
+	if !strings.Contains(pages[0].html, "para-0999") {
+		t.Error("last paragraph missing")
 	}
 }
 
-func TestSearchPreview_FindsMatchWithContextAndPage(t *testing.T) {
+func TestBuildPreviewPages_UntitledSection(t *testing.T) {
 	book := &model.Book{Bodies: []*model.Body{{Sections: []*model.Section{{
-		Content: []model.Block{previewPara("текст с уникальное слово тут")},
+		Content: []model.Block{previewPara("без заголовка")},
 	}}}}}
 
-	a := NewApp()
-	a.book = book
-	a.previewPages = buildPreviewPages(book)
-
-	res, err := a.SearchPreview("УНИКАЛЬНОЕ")
-	if err != nil {
-		t.Fatalf("SearchPreview: %v", err)
-	}
-	if res.Total != 1 || len(res.Hits) != 1 {
-		t.Fatalf("hits = %d, total = %d, want 1/1", len(res.Hits), res.Total)
-	}
-	if res.Hits[0].Page != 0 {
-		t.Errorf("page = %d, want 0", res.Hits[0].Page)
-	}
-	if !strings.Contains(res.Hits[0].Context, "⟦уникальное⟧") {
-		t.Errorf("context = %q, want to contain ⟦уникальное⟧", res.Hits[0].Context)
+	_, toc := buildPreviewPages(book)
+	if len(toc) != 1 || toc[0].title != "Без названия" {
+		t.Fatalf("toc = %+v, want one 'Без названия' entry", toc)
 	}
 }
 
-func TestSearchPreview_MultiPageAndCap(t *testing.T) {
-	manyParas := make([]model.Block, previewSearchPerPageCap+5)
-	for i := range manyParas {
-		manyParas[i] = previewPara("слово одно")
-	}
-	fewParas := []model.Block{previewPara("слово"), previewPara("слово"), previewPara("слово")}
-
+func TestPreviewInfoIncludesTOC(t *testing.T) {
 	book := &model.Book{Bodies: []*model.Body{{Sections: []*model.Section{
-		{Content: manyParas},
-		{Content: fewParas},
+		{Title: previewTitle("Глава 1"), Content: []model.Block{previewPara("раз")}},
+		{Title: previewTitle("Глава 2"), Content: []model.Block{previewPara("два")}},
 	}}}}
 
 	a := NewApp()
 	a.book = book
-	a.previewPages = buildPreviewPages(book)
+	a.previewPages, a.previewTOC = buildPreviewPages(book)
 
-	res, err := a.SearchPreview("слово")
+	info, err := a.PreviewInfo()
 	if err != nil {
-		t.Fatalf("SearchPreview: %v", err)
+		t.Fatalf("PreviewInfo: %v", err)
 	}
-	wantTotal := len(manyParas) + len(fewParas)
-	if res.Total != wantTotal {
-		t.Errorf("total = %d, want %d", res.Total, wantTotal)
+	if info.PageCount != 2 {
+		t.Errorf("pageCount = %d, want 2", info.PageCount)
 	}
-	wantHits := previewSearchPerPageCap + len(fewParas)
-	if len(res.Hits) != wantHits {
-		t.Errorf("hits = %d, want %d", len(res.Hits), wantHits)
+	if len(info.TOC) != 2 {
+		t.Fatalf("toc = %d, want 2", len(info.TOC))
 	}
-	if !res.Truncated {
-		t.Error("expected Truncated = true")
+	if info.TOC[1].Title != "Глава 2" || info.TOC[1].Page != 1 || info.TOC[1].Level != 0 {
+		t.Errorf("toc[1] = %+v", info.TOC[1])
 	}
-
-	pages := map[int]bool{}
-	for _, h := range res.Hits {
-		pages[h.Page] = true
-	}
-	if len(pages) < 2 {
-		t.Errorf("expected hits from multiple pages, got pages %v", pages)
+	if info.Page.Title != "Глава 1" {
+		t.Errorf("page title = %q, want Глава 1", info.Page.Title)
 	}
 }
 
@@ -190,9 +180,6 @@ func TestPreviewInfoAndPage_NoBookOpen(t *testing.T) {
 	if _, err := a.PreviewPage(0); err == nil {
 		t.Error("expected error from PreviewPage with no book open")
 	}
-	if _, err := a.SearchPreview("x"); err == nil {
-		t.Error("expected error from SearchPreview with no book open")
-	}
 }
 
 func TestPreviewPage_OutOfRange(t *testing.T) {
@@ -201,7 +188,7 @@ func TestPreviewPage_OutOfRange(t *testing.T) {
 	}}}}
 	a := NewApp()
 	a.book = book
-	a.previewPages = buildPreviewPages(book)
+	a.previewPages, a.previewTOC = buildPreviewPages(book)
 
 	if _, err := a.PreviewPage(5); err == nil {
 		t.Error("expected error for out-of-range page index")
