@@ -199,6 +199,29 @@ OEBPS/images/…
   валидность XHTML.
 - Полноценный epubcheck (Java) офлайн-портабл не тащим; рекомендуем в README как внешний шаг.
 
+### 3.12 EPUB как вход (round-trip)
+`core/epub/parser.go` разбирает EPUB 2/3 обратно в `model.Book`, чтобы повторная
+обработка не теряла структуру книги:
+- **Структура:** вложенные `<section>` с id; `<h1>…<h6>` → `Section.Title`
+  (первый заголовок до первого абзаца; `class="detected-heading"` →
+  `Paragraph.Heading`); `p[class="st-…"]` → `Paragraph.Style`.
+- **Инлайн:** `a` → `Link` (в т.ч. `epub:type="noteref"`), `em/i/strong/b/s/sub/sup/code`,
+  `span.st-…` → именованный стиль, `img` → `Image`/`InlineImage`.
+- **Блоки:** epigraph, cite, poem/stanza, table, empty-line, subtitle, text-author, image.
+  Пробелы на границах инлайн-тегов сохраняются (без склейки слов).
+- **Сноски:** `aside[epub:type="footnote"]` → `book.Notes`; ссылки вида
+  `file.xhtml#frag` нормализуются в `#frag`, билдер переразрешает их при сборке.
+- **Ресурсы:** все `image/*` из manifest (не только обложка); обложка по
+  `guide[type="cover"]` / `meta name="cover"` / `properties="cover-image"` не дублируется в body.
+- **Метаданные:** title, creators/contributors + role, language, publisher, date,
+  subjects, description, series, cover; `dc:identifier` (UUID) → `DocID`, ISBN — из
+  `dc:source`.
+- **Не переносится:** издательский CSS и шрифты — выход всегда собирается с
+  Kindle-safe `style.css` (§3.8). Вёрстка унифицируется, семантика сохраняется.
+
+Инвариант: `FB2/EPUB → EPUB → EPUB` не теряет оглавление, сноски, иллюстрации,
+инлайн-форматирование и метаданные (тест `TestParseRoundTrip`).
+
 ---
 
 ## 4. Движок правил (регулярки)

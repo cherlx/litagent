@@ -309,7 +309,7 @@ func TestBuildOPFMetadata(t *testing.T) {
 func TestBuildNavHierarchy(t *testing.T) {
 	files := buildSample(t)
 	nav := files["OEBPS/nav.xhtml"]
-	for _, want := range []string{"Глава первая", "Подглава", "Глава вторая"} {
+	for _, want := range []string{"Глава первая", "Раздел", "Глава вторая"} {
 		if !strings.Contains(nav, want) {
 			t.Errorf("nav missing %q", want)
 		}

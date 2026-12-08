@@ -214,6 +214,23 @@ func TestDecodeLyingUTF8(t *testing.T) {
 	}
 }
 
+// TestParseLocalRealBook checks parsing against a real book kept locally in
+// testdata/sample-real.fb2. Real books are gitignored (copyright), so the test
+// is skipped in a clean checkout.
+func TestParseLocalRealBook(t *testing.T) {
+	raw, err := os.ReadFile("testdata/sample-real.fb2")
+	if err != nil {
+		t.Skip("testdata/sample-real.fb2 not present")
+	}
+	book, err := Parse(bytes.NewReader(raw))
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	if book.Meta.Title == "" || len(book.Bodies) == 0 || len(book.Bodies[0].Sections) == 0 {
+		t.Errorf("real book parsed empty: title=%q bodies=%d", book.Meta.Title, len(book.Bodies))
+	}
+}
+
 // blocksInline flattens the inlines contained in a slice of paragraph blocks
 // (used for title text which is a []Block of paragraphs).
 func blocksInline(blocks []model.Block) []model.Inline {
