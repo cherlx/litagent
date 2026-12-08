@@ -786,6 +786,11 @@ func (p *xhtmlParser) setTitle(st *sectionState, lines [][]model.Inline) {
 
 func (p *xhtmlParser) parseParagraph(e xml.StartElement, st *sectionState) model.Block {
 	cls := classOf(e)
+	// Return links we add to footnotes are presentation, not content.
+	if hasClass(e, "backlink") {
+		p.skipElement(e)
+		return nil
+	}
 	in := p.parseInlines("p")
 
 	switch {
@@ -1057,6 +1062,10 @@ func (p *xhtmlParser) parseInlinesRaw(stop string) []model.Inline {
 			name := local(t)
 			switch name {
 			case "a":
+				if hasClass(t, "backlink") {
+					p.skipElement(t)
+					break
+				}
 				link := &model.Link{
 					Href:     p.normalizeHref(attr(t, "href")),
 					Note:     isNoteref(t),

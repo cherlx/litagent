@@ -9,8 +9,11 @@ import (
 )
 
 // defaultSplitThreshold is the approximate rendered-text size above which a
-// chapter is split at nested-section boundaries to stay Kindle-friendly.
+// chapter is split at nested-section boundaries to keep files manageable.
 const defaultSplitThreshold = 256 * 1024
+
+// notesFile is the XHTML document holding the footnotes.
+const notesFile = "text/notes.xhtml"
 
 // docKind classifies a spine document for rendering.
 type docKind int
@@ -51,13 +54,22 @@ type plan struct {
 	docs     []*doc
 	nav      []*navNode
 	idMap    map[string]ref
-	imgMap   map[string]string          // binary id -> "images/<file>"
-	coverImg string                     // binary id of the cover, "" if none
-	fileOf   map[*model.Section]string    // section -> its XHTML file
-	depthOf  map[*model.Section]int       // section -> tree depth (heading level)
-	fragOf   map[*model.Section]string    // section -> stable anchor id
-	paraFrag map[*model.Paragraph]string  // heading/id paragraph -> anchor id
-	usedFrag map[string]bool              // anchor ids already handed out (uniqueness)
+	imgMap   map[string]string         // binary id -> "images/<file>"
+	coverImg string                    // binary id of the cover, "" if none
+	fileOf   map[*model.Section]string // section -> its XHTML file
+	depthOf  map[*model.Section]int    // section -> tree depth (heading level)
+	fragOf   map[*model.Section]string // section -> stable anchor id
+	paraFrag map[*model.Paragraph]string
+	usedFrag map[string]bool // anchor ids already handed out (uniqueness)
+
+	noterefFrag map[*model.Link]string // noteref -> "noteref-N" anchor id
+	noteBack    map[string]backRef     // note anchor -> link back to the reference
+}
+
+// backRef is where a footnote's return link points.
+type backRef struct {
+	file string
+	id   string
 }
 
 // uniqueFrag returns base if unused, otherwise base-2, base-3, … so every anchor
@@ -84,13 +96,15 @@ func (pl *plan) uniqueFrag(base string) string {
 // (DESIGN.md §3.1–3.2).
 func (b *builder) buildPlan() *plan {
 	pl := &plan{
-		idMap:   map[string]ref{},
-		imgMap:  map[string]string{},
-		fileOf:   map[*model.Section]string{},
-		depthOf:  map[*model.Section]int{},
-		fragOf:   map[*model.Section]string{},
-		paraFrag: map[*model.Paragraph]string{},
-		usedFrag: map[string]bool{},
+		idMap:       map[string]ref{},
+		imgMap:      map[string]string{},
+		fileOf:      map[*model.Section]string{},
+		depthOf:     map[*model.Section]int{},
+		fragOf:      map[*model.Section]string{},
+		paraFrag:    map[*model.Paragraph]string{},
+		usedFrag:    map[string]bool{},
+		noterefFrag: map[*model.Link]string{},
+		noteBack:    map[string]backRef{},
 	}
 
 	// Images first: render passes need the binary id -> path mapping.
@@ -139,7 +153,7 @@ func (b *builder) buildPlan() *plan {
 
 	// Notes document with popup-footnote targets.
 	if b.book.Notes != nil && len(b.book.Notes.Sections) > 0 {
-		f := "text/notes.xhtml"
+		f := notesFile
 		pl.docs = append(pl.docs, &doc{file: f, id: "notes", title: "Примечания", kind: kindNotes, secs: b.book.Notes.Sections})
 		for i, n := range b.book.Notes.Sections {
 			frag := safeID(n.ID)
@@ -154,7 +168,98 @@ func (b *builder) buildPlan() *plan {
 		}
 	}
 
+	pl.assignNoterefs()
 	return pl
+}
+
+// assignNoterefs numbers footnote references in document order and records a
+// return link for every note that is actually referenced.
+func (pl *plan) assignNoterefs() {
+	seq := 0
+	for _, d := range pl.docs {
+		if d.kind == kindNotes || d.kind == kindCover {
+			continue
+		}
+		for _, sec := range d.secs {
+			walkSectionLinks(sec, func(l *model.Link) {
+				if !l.Note || !strings.HasPrefix(l.Href, "#") {
+					return
+				}
+				target, ok := pl.idMap[l.Href[1:]]
+				if !ok || target.file != notesFile {
+					return
+				}
+				seq++
+				id := fmt.Sprintf("noteref-%d", seq)
+				pl.noterefFrag[l] = id
+				if _, seen := pl.noteBack[target.frag]; !seen {
+					pl.noteBack[target.frag] = backRef{file: d.file, id: id}
+				}
+			})
+		}
+	}
+}
+
+func walkSectionLinks(sec *model.Section, fn func(*model.Link)) {
+	walkBlockLinks(sec.Title, fn)
+	for _, ep := range sec.Epigraphs {
+		walkBlockLinks(ep, fn)
+	}
+	walkBlockLinks(sec.Annotation, fn)
+	walkBlockLinks(sec.Content, fn)
+	for _, child := range sec.Children {
+		walkSectionLinks(child, fn)
+	}
+}
+
+func walkBlockLinks(blocks []model.Block, fn func(*model.Link)) {
+	for _, b := range blocks {
+		switch n := b.(type) {
+		case *model.Paragraph:
+			walkInlineLinks(n.Inlines, fn)
+		case *model.Subtitle:
+			walkInlineLinks(n.Inlines, fn)
+		case *model.TextAuthor:
+			walkInlineLinks(n.Inlines, fn)
+		case *model.Cite:
+			walkBlockLinks(n.Content, fn)
+			walkInlineLinks(n.TextAuthor, fn)
+		case *model.Epigraph:
+			walkBlockLinks(n.Content, fn)
+			walkInlineLinks(n.TextAuthor, fn)
+		case *model.Annotation:
+			walkBlockLinks(n.Content, fn)
+		case *model.Poem:
+			walkBlockLinks(n.Title, fn)
+			walkBlockLinks(n.Epigraph, fn)
+			walkInlineLinks(n.TextAuthor, fn)
+			for _, st := range n.Stanzas {
+				walkBlockLinks(st.Title, fn)
+				walkInlineLinks(st.Subtitle, fn)
+				for _, verse := range st.Verses {
+					walkInlineLinks(verse, fn)
+				}
+			}
+		case *model.Table:
+			for _, row := range n.Rows {
+				for _, cell := range row.Cells {
+					walkInlineLinks(cell.Inlines, fn)
+				}
+			}
+		}
+	}
+}
+
+func walkInlineLinks(in []model.Inline, fn func(*model.Link)) {
+	for _, x := range in {
+		switch n := x.(type) {
+		case *model.Link:
+			fn(n)
+			walkInlineLinks(n.Children, fn)
+		case *model.Styled:
+			walkInlineLinks(n.Children, fn)
+		}
+	}
 }
 
 func (b *builder) threshold() int {
