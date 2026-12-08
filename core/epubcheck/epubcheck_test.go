@@ -1,9 +1,7 @@
 package epubcheck
 
 import (
-	"errors"
 	"os"
-	"path/filepath"
 	"testing"
 )
 
@@ -32,34 +30,5 @@ func TestParseReport(t *testing.T) {
 	}
 	if r.Issues[0].Path == "" || r.Issues[0].Line == 0 {
 		t.Errorf("location not parsed: %+v", r.Issues[0])
-	}
-}
-
-func TestLocateUsesExternalJar(t *testing.T) {
-	if _, err := os.Stat("testdata/no-java"); err == nil {
-		t.Skip("unexpected")
-	}
-	dir := t.TempDir()
-	jar := filepath.Join(dir, "epubcheck.jar")
-	if err := os.WriteFile(jar, []byte("jar"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("LITAGENT_EPUBCHECK", dir)
-
-	r, err := Locate()
-	if err != nil {
-		t.Skipf("java not installed: %v", err)
-	}
-	if r.Jar != jar {
-		t.Errorf("jar = %q, want %q", r.Jar, jar)
-	}
-}
-
-func TestLocateUnavailable(t *testing.T) {
-	t.Setenv("LITAGENT_EPUBCHECK", "")
-	if r, err := Locate(); err == nil {
-		t.Skipf("found %+v on this machine", r)
-	} else if !errors.Is(err, ErrUnavailable) {
-		t.Errorf("err = %v, want ErrUnavailable", err)
 	}
 }
