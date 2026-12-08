@@ -40,7 +40,7 @@ FB2 — основной формат рунета, но современные 
 - **Генерирует обложки** из шаблонов — можно выбрать с текстом (название + автор) или без (только фон).
 - **Редактирует метаданные** — название, авторы, переводчики, серия, издатель, аннотация.
 
-Правки разделены по уровню уверенности: **A** (безопасные) и **B** (эвристические) применяются автоматически, **C** — только подсказки для ручного ревью. Подробности логики — в [`DESIGN.md`](DESIGN.md).
+Правки применяются автоматически и сгруппированы по правилам: любую можно отключить по одной или снять **все сразу** верхней галкой в списке правил. Уровни уверенности — **A** (безопасные) и **B** (эвристические; рискованные склейки дополнительно проверяются защитой). Подробности логики — в [`DESIGN.md`](DESIGN.md).
 
 ---
 
@@ -92,7 +92,7 @@ EPUB с DRM не поддерживаются — приложение выда�
 
 | Вкладка | Что делает |
 |---|---|
-| **Правки** | Список всех найденных правок, сгруппированный по правилам, с диффом «было → стало». Слева — правила со счётчиками и галочками: снимите галку у правила **A/B**, чтобы откатить его, или поставьте у подсказки **C**, чтобы применить. Клик по названию правила фильтрует список. |
+| **Правки** | Список всех найденных правок, сгруппированный по правилам, с диффом «было → стало». Слева — правила со счётчиками и галочками: верхняя галка включает или выключает **все правки сразу**, галка у правила откатывает только его. Клик по названию правила фильтрует список. |
 | **Превью** | Предпросмотр готовой книги в том виде, в каком она попадёт в EPUB. |
 | **Обложка** | Генерация обложки из шаблонов (см. ниже). |
 | **Метаданные** | Редактирование названия, авторов, переводчиков, языка, издателя, серии, даты, ISBN, ключевых слов и аннотации. Изменения применяются при сборке. Кнопка «убрать теги» чистит `[мусор]` из названия. |
@@ -182,7 +182,7 @@ Runtime собирается из JDK через `jlink` и не хранитс�
 
 **litagent** turns FB2 and EPUB books into clean **EPUB 3.3** files without embedded CSS or fonts, so the reader (KOReader, Kindle, PocketBook, …) applies its own typography. It edits EPUB metadata and covers and fixes typography along the way. Portable, offline desktop app for Windows (Go core + Svelte UI, built with [Wails](https://wails.io)) — no cloud, no install, no signup.
 
-Why: FB2 is the dominant Russian-language e-book format, but most readers do not open it while all of them open EPUB. FB2 files — especially OCR'd ones — carry typographic noise (double spaces, hyphens instead of dashes, straight quotes, broken hyphenation). litagent cleans the text and builds a tidy EPUB 3.3 with valid navigation, `epub:type` footnotes, semantic markup and no stylesheet, plus an optional generated cover. Every edit is grouped by rule and can be toggled off — nothing is applied blindly. The result can be checked with the bundled official EPUBCheck 5.3.0.
+Why: FB2 is the dominant Russian-language e-book format, but most readers do not open it while all of them open EPUB. FB2 files — especially OCR'd ones — carry typographic noise (double spaces, hyphens instead of dashes, straight quotes, broken hyphenation). litagent cleans the text and builds a tidy EPUB 3.3 with valid navigation, `epub:type` footnotes, semantic markup and no stylesheet, plus an optional generated cover. Every edit is grouped by rule and can be toggled off individually or all at once — nothing is applied blindly. The result can be checked with the bundled official EPUBCheck 5.3.0.
 
 **Note:** input formats are **FB2 and EPUB**, and the typography engine targets **Russian** text. English and additional input formats (TXT/DOCX) are on the roadmap but not yet implemented. DRM-protected EPUBs are not supported.
 

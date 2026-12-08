@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Open, Reload, Export, PreviewInfo, PreviewPage, SearchPreview, CoverInfo, GenerateCover, ApplyCover, ClearCover, GetMetadata, SetMetadata, CleanTitleTags, GetCoverPlate, SetCoverPlate, Version, CheckEPUB } from "../wailsjs/go/main/App";
-  import { main, epubcheck } from "../wailsjs/go/models";
+  import type { main, epubcheck } from "../wailsjs/go/models";
   import { onMount } from "svelte";
 
   let result: main.LoadResult | null = null;
@@ -268,6 +268,32 @@
     await reload();
   }
 
+  // toggleAllRules switches every rule at once (the master checkbox in the
+  // sidebar): all off = raw source text, all on = every correction applied.
+  async function toggleAllRules() {
+    if (!result) return;
+    if (allRulesOn) enabled = new Set();
+    else enabled = new Set(result.rules.map((r) => r.id));
+    await reload();
+  }
+
+  // indeterminate keeps the master checkbox in a "partially on" state when only
+  // some rules are enabled.
+  function indeterminate(node: HTMLInputElement, value: boolean) {
+    node.indeterminate = value;
+    return {
+      update(v: boolean) {
+        node.indeterminate = v;
+      },
+    };
+  }
+
+  $: allRulesOn = !!result && result.rules.length > 0 && result.rules.every((r) => enabled.has(r.id));
+  $: rulesPartial =
+    !!result &&
+    result.rules.some((r) => enabled.has(r.id)) &&
+    result.rules.some((r) => !enabled.has(r.id));
+
   async function exportEpub() {
     loading = true;
     errorMsg = "";
@@ -385,12 +411,20 @@
   <main>
     <aside>
       <div class="aside-head">
-        Правила
+        <label class="all-rules" title={allRulesOn ? "Снять все правки" : "Включить все правки"}>
+          <input
+            type="checkbox"
+            checked={allRulesOn}
+            use:indeterminate={rulesPartial}
+            on:change={toggleAllRules}
+          />
+          Правила
+        </label>
+        <span class="rules-count">{enabled.size} / {result.rules.length}</span>
         {#if filterRule}<button class="link" on:click={() => (filterRule = null)}>сбросить фильтр</button>{/if}
       </div>
       <div class="legend">
-        <b>A</b>/<b>B</b> применены — снимите галку, чтобы откатить.<br />
-        <b>C</b> — подсказки; отметьте галку, чтобы применить.
+        Галка у правила откатывает его; верхняя галка включает или выключает все правки сразу.
       </div>
       <ul class="rules">
         {#each result.rules as r}
@@ -748,6 +782,22 @@
     padding: 0;
     text-transform: none;
   }
+  .all-rules {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .all-rules input {
+    margin: 0;
+    cursor: pointer;
+  }
+  .rules-count {
+    color: #7c93a8;
+    font-size: 12px;
+    text-transform: none;
+  }
   .legend {
     padding: 0 14px 8px;
     color: #7c93a8;
@@ -786,10 +836,6 @@
   .lvl-B {
     background: #5a4a1e;
     color: #e6c879;
-  }
-  .lvl-C {
-    background: #3a4350;
-    color: #aab8c6;
   }
   .rname {
     flex: 1;

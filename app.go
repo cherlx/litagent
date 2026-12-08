@@ -153,7 +153,7 @@ func (a *App) Open() (*LoadResult, error) {
 	a.useGenCover = false
 	a.metaEdit = nil
 	a.mu.Unlock()
-	// Default: apply A/B rules; C rules are surfaced as suggestions only.
+	// Default: apply every rule; the UI can switch any of them off.
 	return a.run(rules.DefaultApplyIDs())
 }
 

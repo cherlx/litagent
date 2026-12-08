@@ -1,10 +1,11 @@
 // Package rules implements the correction engine. Rules carry a confidence
-// level (A/B auto-applied, C review-only) and come in three shapes:
+// level (A = deterministic, B = heuristic) and come in two shapes:
 //   - text rules: a transform over a single text run (regex or custom function);
 //   - container rules: a position-aware/stateful pass over a whole inline
 //     container (e.g. stateful quote conversion, dialogue dash at line start).
 //
-// See DESIGN.md §4.
+// Every rule is applied by default; a rule can be switched off, in which case
+// the text keeps its source form. See DESIGN.md §4.
 package rules
 
 import (
@@ -19,21 +20,15 @@ type Confidence int
 const (
 	// ConfA: deterministic, safe to auto-apply.
 	ConfA Confidence = iota
-	// ConfB: heuristic, auto-applied (irreversible ones are guarded).
+	// ConfB: heuristic; irreversible edits are guarded.
 	ConfB
-	// ConfC: review-only; never applied silently.
-	ConfC
 )
 
 func (c Confidence) String() string {
-	switch c {
-	case ConfA:
+	if c == ConfA {
 		return "A"
-	case ConfB:
-		return "B"
-	default:
-		return "C"
 	}
+	return "B"
 }
 
 // Finding is one applied (or proposed) edit, surfaced in the GUI for review.
@@ -126,10 +121,9 @@ func group(n int) func([]string) string {
 
 // Engine runs the shared pipeline, deciding per rule whether to apply it.
 //
-// Semantics (DESIGN.md §4): a rule is "applied" (mutates text) iff apply(id) is
-// true. Level-A/B rules that are not applied are skipped entirely (reverted).
-// Level-C rules that are not applied still run in detect-only mode, so their
-// suggestions are always surfaced for review even when not accepted.
+// Semantics (DESIGN.md §4): a rule mutates the text iff apply(id) is true; a
+// rule that is not applied is skipped entirely, so the text keeps its source
+// form and no finding is reported for it.
 type Engine struct {
 	apply func(id string) bool
 
@@ -147,8 +141,6 @@ func (e *Engine) Run(b *model.Book) []Finding {
 	walkBook(b, func(inlines []model.Inline, secID string) {
 		e.processInlines(inlines, secID, &all)
 	})
-	// Structural detectors run on whole paragraphs (applied only if accepted).
-	runBlockRules(b, e.apply, &all)
 	return all
 }
 
@@ -159,18 +151,13 @@ func (e *Engine) processInlines(inlines []model.Inline, secID string, all *[]Fin
 
 	for i := range pipeline {
 		st := &pipeline[i]
-		applyThis := e.apply(st.id)
-		if st.level != ConfC && !applyThis {
-			continue // A/B rule turned off → skip (reverted)
+		if !e.apply(st.id) {
+			continue // rule switched off → leave the text as in the source
 		}
 		switch {
 		case st.text != nil:
-			// C runs always (applyThis=false → detect-only).
-			e.applyTextStep(st.text, inlines, secID, all, applyThis)
+			e.applyTextStep(st.text, inlines, secID, all)
 		case st.cont != nil:
-			if !applyThis {
-				continue // container rules are all A/B and have no detect-only mode
-			}
 			fs := st.cont.apply(inlines)
 			for j := range fs {
 				fs[j].Section = secID
@@ -180,17 +167,15 @@ func (e *Engine) processInlines(inlines []model.Inline, secID string, all *[]Fin
 	}
 }
 
-// applyTextStep runs a text rule over every text run, recursing into markup. If
-// apply is false (review-only rules) the proposed change is reported but the
-// text is left unchanged.
-func (e *Engine) applyTextStep(tr *textRule, inlines []model.Inline, secID string, all *[]Finding, apply bool) {
+// applyTextStep runs a text rule over every text run, recursing into markup.
+func (e *Engine) applyTextStep(tr *textRule, inlines []model.Inline, secID string, all *[]Finding) {
 	var rec func([]model.Inline)
 	rec = func(xs []model.Inline) {
 		for _, x := range xs {
 			switch n := x.(type) {
 			case *model.Text:
 				ns, fs := tr.transform(n.Value)
-				if apply && guardedRules[tr.id] && !guardAccept(n.Value, ns) {
+				if guardedRules[tr.id] && !guardAccept(n.Value, ns) {
 					e.guardRejected++
 					continue
 				}
@@ -198,9 +183,7 @@ func (e *Engine) applyTextStep(tr *textRule, inlines []model.Inline, secID strin
 					fs[j].Section = secID
 				}
 				*all = append(*all, fs...)
-				if apply {
-					n.Value = ns
-				}
+				n.Value = ns
 			case *model.Styled:
 				rec(n.Children)
 			case *model.Link:
@@ -230,24 +213,17 @@ func trimContainer(inlines []model.Inline, secID string, all *[]Finding) {
 	}
 }
 
-// applyTextRules runs only the text steps over a single string (used in tests),
-// mirroring Run's apply/detect semantics.
+// applyTextRules runs only the text steps over a single string (used in tests).
 func (e *Engine) applyTextRules(s string) (string, []Finding) {
 	var fs []Finding
 	for i := range pipeline {
 		st := &pipeline[i]
-		if st.text == nil {
-			continue
-		}
-		applyThis := e.apply(st.id)
-		if st.level != ConfC && !applyThis {
+		if st.text == nil || !e.apply(st.id) {
 			continue
 		}
 		ns, rf := st.text.transform(s)
 		fs = append(fs, rf...)
-		if applyThis {
-			s = ns
-		}
+		s = ns
 	}
 	return s, fs
 }
