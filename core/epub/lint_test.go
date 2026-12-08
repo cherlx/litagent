@@ -122,6 +122,61 @@ func TestLintDuplicateIDsAndISBN(t *testing.T) {
 	}
 }
 
+func TestLintSectionImages(t *testing.T) {
+	book := &model.Book{
+		Binaries: []model.Binary{{ID: "sec.png", ContentType: "image/png"}},
+		Bodies: []*model.Body{{Sections: []*model.Section{{
+			ID:    "ch1",
+			Title: []model.Block{&model.Paragraph{Inlines: text("Глава")}},
+			Image: &model.Image{Href: "sec.png"},
+		}}}},
+	}
+	issues := Lint(book)
+	if issuesContain(issues, "Неиспользуемых изображений") {
+		t.Errorf("section image reported as unused: %v", issues)
+	}
+	if issuesContain(issues, "Изображений без файла") {
+		t.Errorf("section image with a binary reported missing: %v", issues)
+	}
+}
+
+func TestLintSectionImageMissingBinary(t *testing.T) {
+	book := &model.Book{Bodies: []*model.Body{{Sections: []*model.Section{{
+		ID:    "ch1",
+		Title: []model.Block{&model.Paragraph{Inlines: text("Глава")}},
+		Image: &model.Image{Href: "ghost.png"},
+	}}}}}
+	if issues := Lint(book); !issuesContain(issues, "Изображений без файла") {
+		t.Errorf("section image without a binary not reported: %v", issues)
+	}
+}
+
+func TestLintSectionEpigraphAndAnnotation(t *testing.T) {
+	book := &model.Book{
+		Binaries: []model.Binary{{ID: "ann.png", ContentType: "image/png"}},
+		Bodies: []*model.Body{{Sections: []*model.Section{{
+			ID:    "ch1",
+			Title: []model.Block{&model.Paragraph{Inlines: text("Глава")}},
+			Epigraphs: [][]model.Block{{
+				&model.Paragraph{Inlines: []model.Inline{
+					&model.Link{Href: "#nowhere", Children: text("битая")},
+				}},
+			}},
+			Annotation: []model.Block{
+				&model.Paragraph{Inlines: []model.Inline{&model.InlineImage{Href: "ann.png"}}},
+			},
+			Content: []model.Block{&model.Paragraph{Inlines: text("Текст.")}},
+		}}}},
+	}
+	issues := Lint(book)
+	if !issuesContain(issues, "ссылок в никуда") {
+		t.Errorf("dangling link inside a section epigraph not reported: %v", issues)
+	}
+	if issuesContain(issues, "Неиспользуемых изображений") {
+		t.Errorf("annotation image reported as unused: %v", issues)
+	}
+}
+
 func TestLintCleanBook(t *testing.T) {
 	book := &model.Book{Bodies: []*model.Body{{Sections: []*model.Section{{
 		ID:      "ch1",
