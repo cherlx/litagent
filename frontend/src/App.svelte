@@ -45,6 +45,17 @@
   let fix: FixReport | null = null;
   let fixError = "";
 
+  // The repair button is always rendered next to a report; it is enabled only
+  // when EPUBCheck actually found something fixable.
+  $: fixable = !!check && check.fatal + check.error + check.warning > 0;
+  $: fixTitle = fix
+    ? "Уже исправлено — результат ниже"
+    : fixBusy
+      ? "Идёт исправление…"
+      : fixable
+        ? "Пересобрать книгу по правилам litagent: файл ляжет рядом как <имя>.litagent-fixed.epub, исходник не изменится"
+        : "EPUBCheck проблем не нашёл — пересобирать нечего";
+
   async function runEpubcheck() {
     checkError = "";
     check = null;
@@ -66,7 +77,7 @@
   // runFix rebuilds the checked file through the model (written next to it as
   // <name>.litagent-fixed.epub) and re-checks it; results arrive as events.
   async function runFix() {
-    if (!lastCheckedPath) return;
+    if (!lastCheckedPath || !fixable || fixBusy) return;
     fixError = "";
     fix = null;
     fixBusy = true;
@@ -426,13 +437,15 @@
   </div>
 {/if}
 
-{#if check && check.fatal + check.error + check.warning > 0}
+{#if check}
   <div class="warnings">
-    <button class="small" on:click={runFix} disabled={fixBusy}>
+    <button class="small" on:click={runFix} disabled={fixBusy || !!fix || !fixable} title={fixTitle}>
       {fixBusy ? "Исправление…" : "Исправить (пересобрать)"}
     </button>
-    Пересобрать книгу через litagent: результат ляжет рядом как
-    <b>.litagent-fixed.epub</b>, исходный файл не изменится.
+    {#if fixable && !fix}
+      Пересобрать книгу через litagent: результат ляжет рядом как
+      <b>.litagent-fixed.epub</b>, исходный файл не изменится.
+    {/if}
   </div>
 {/if}
 
