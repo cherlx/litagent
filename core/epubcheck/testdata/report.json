@@ -1,0 +1,803 @@
+{
+  "messages" : [ {
+    "ID" : "PKG-009",
+    "severity" : "ERROR",
+    "message" : "The file name \"META-INF\\container.xml\" contains characters that are not allowed in OCF file names: U+005C (\\).",
+    "additionalLocations" : 0,
+    "locations" : [ {
+      "url" : {
+        "opaque" : false,
+        "hierarchical" : true
+      },
+      "path" : "/C:/Users/rahna/AppData/Local/Temp/ecfix/broken.epub",
+      "line" : -1,
+      "column" : -1,
+      "context" : null
+    } ],
+    "suggestion" : null
+  }, {
+    "ID" : "PKG-009",
+    "severity" : "ERROR",
+    "message" : "The file name \"OEBPS\\content.opf\" contains characters that are not allowed in OCF file names: U+005C (\\).",
+    "additionalLocations" : 0,
+    "locations" : [ {
+      "url" : {
+        "opaque" : false,
+        "hierarchical" : true
+      },
+      "path" : "/C:/Users/rahna/AppData/Local/Temp/ecfix/broken.epub",
+      "line" : -1,
+      "column" : -1,
+      "context" : null
+    } ],
+    "suggestion" : null
+  }, {
+    "ID" : "PKG-009",
+    "severity" : "ERROR",
+    "message" : "The file name \"OEBPS\\images\\cover-image.jpg\" contains characters that are not allowed in OCF file names: U+005C (\\).",
+    "additionalLocations" : 0,
+    "locations" : [ {
+      "url" : {
+        "opaque" : false,
+        "hierarchical" : true
+      },
+      "path" : "/C:/Users/rahna/AppData/Local/Temp/ecfix/broken.epub",
+      "line" : -1,
+      "column" : -1,
+      "context" : null
+    } ],
+    "suggestion" : null
+  }, {
+    "ID" : "PKG-009",
+    "severity" : "ERROR",
+    "message" : "The file name \"OEBPS\\nav.xhtml\" contains characters that are not allowed in OCF file names: U+005C (\\).",
+    "additionalLocations" : 0,
+    "locations" : [ {
+      "url" : {
+        "opaque" : false,
+        "hierarchical" : true
+      },
+      "path" : "/C:/Users/rahna/AppData/Local/Temp/ecfix/broken.epub",
+      "line" : -1,
+      "column" : -1,
+      "context" : null
+    } ],
+    "suggestion" : null
+  }, {
+    "ID" : "PKG-009",
+    "severity" : "ERROR",
+    "message" : "The file name \"OEBPS\\text\\chap_0001.xhtml\" contains characters that are not allowed in OCF file names: U+005C (\\).",
+    "additionalLocations" : 0,
+    "locations" : [ {
+      "url" : {
+        "opaque" : false,
+        "hierarchical" : true
+      },
+      "path" : "/C:/Users/rahna/AppData/Local/Temp/ecfix/broken.epub",
+      "line" : -1,
+      "column" : -1,
+      "context" : null
+    } ],
+    "suggestion" : null
+  }, {
+    "ID" : "PKG-009",
+    "severity" : "ERROR",
+    "message" : "The file name \"OEBPS\\text\\chap_0002.xhtml\" contains characters that are not allowed in OCF file names: U+005C (\\).",
+    "additionalLocations" : 0,
+    "locations" : [ {
+      "url" : {
+        "opaque" : false,
+        "hierarchical" : true
+      },
+      "path" : "/C:/Users/rahna/AppData/Local/Temp/ecfix/broken.epub",
+      "line" : -1,
+      "column" : -1,
+      "context" : null
+    } ],
+    "suggestion" : null
+  }, {
+    "ID" : "PKG-009",
+    "severity" : "ERROR",
+    "message" : "The file name \"OEBPS\\text\\chap_0003.xhtml\" contains characters that are not allowed in OCF file names: U+005C (\\).",
+    "additionalLocations" : 0,
+    "locations" : [ {
+      "url" : {
+        "opaque" : false,
+        "hierarchical" : true
+      },
+      "path" : "/C:/Users/rahna/AppData/Local/Temp/ecfix/broken.epub",
+      "line" : -1,
+      "column" : -1,
+      "context" : null
+    } ],
+    "suggestion" : null
+  }, {
+    "ID" : "PKG-009",
+    "severity" : "ERROR",
+    "message" : "The file name \"OEBPS\\text\\chap_0004.xhtml\" contains characters that are not allowed in OCF file names: U+005C (\\).",
+    "additionalLocations" : 0,
+    "locations" : [ {
+      "url" : {
+        "opaque" : false,
+        "hierarchical" : true
+      },
+      "path" : "/C:/Users/rahna/AppData/Local/Temp/ecfix/broken.epub",
+      "line" : -1,
+      "column" : -1,
+      "context" : null
+    } ],
+    "suggestion" : null
+  }, {
+    "ID" : "PKG-009",
+    "severity" : "ERROR",
+    "message" : "The file name \"OEBPS\\text\\chap_0005.xhtml\" contains characters that are not allowed in OCF file names: U+005C (\\).",
+    "additionalLocations" : 0,
+    "locations" : [ {
+      "url" : {
+        "opaque" : false,
+        "hierarchical" : true
+      },
+      "path" : "/C:/Users/rahna/AppData/Local/Temp/ecfix/broken.epub",
+      "line" : -1,
+      "column" : -1,
+      "context" : null
+    } ],
+    "suggestion" : null
+  }, {
+    "ID" : "PKG-009",
+    "severity" : "ERROR",
+    "message" : "The file name \"OEBPS\\text\\chap_0006.xhtml\" contains characters that are not allowed in OCF file names: U+005C (\\).",
+    "additionalLocations" : 0,
+    "locations" : [ {
+      "url" : {
+        "opaque" : false,
+        "hierarchical" : true
+      },
+      "path" : "/C:/Users/rahna/AppData/Local/Temp/ecfix/broken.epub",
+      "line" : -1,
+      "column" : -1,
+      "context" : null
+    } ],
+    "suggestion" : null
+  }, {
+    "ID" : "PKG-009",
+    "severity" : "ERROR",
+    "message" : "The file name \"OEBPS\\text\\chap_0007.xhtml\" contains characters that are not allowed in OCF file names: U+005C (\\).",
+    "additionalLocations" : 0,
+    "locations" : [ {
+      "url" : {
+        "opaque" : false,
+        "hierarchical" : true
+      },
+      "path" : "/C:/Users/rahna/AppData/Local/Temp/ecfix/broken.epub",
+      "line" : -1,
+      "column" : -1,
+      "context" : null
+    } ],
+    "suggestion" : null
+  }, {
+    "ID" : "PKG-009",
+    "severity" : "ERROR",
+    "message" : "The file name \"OEBPS\\text\\chap_0008.xhtml\" contains characters that are not allowed in OCF file names: U+005C (\\).",
+    "additionalLocations" : 0,
+    "locations" : [ {
+      "url" : {
+        "opaque" : false,
+        "hierarchical" : true
+      },
+      "path" : "/C:/Users/rahna/AppData/Local/Temp/ecfix/broken.epub",
+      "line" : -1,
+      "column" : -1,
+      "context" : null
+    } ],
+    "suggestion" : null
+  }, {
+    "ID" : "PKG-009",
+    "severity" : "ERROR",
+    "message" : "The file name \"OEBPS\\text\\chap_0009.xhtml\" contains characters that are not allowed in OCF file names: U+005C (\\).",
+    "additionalLocations" : 0,
+    "locations" : [ {
+      "url" : {
+        "opaque" : false,
+        "hierarchical" : true
+      },
+      "path" : "/C:/Users/rahna/AppData/Local/Temp/ecfix/broken.epub",
+      "line" : -1,
+      "column" : -1,
+      "context" : null
+    } ],
+    "suggestion" : null
+  }, {
+    "ID" : "PKG-009",
+    "severity" : "ERROR",
+    "message" : "The file name \"OEBPS\\text\\chap_0010.xhtml\" contains characters that are not allowed in OCF file names: U+005C (\\).",
+    "additionalLocations" : 0,
+    "locations" : [ {
+      "url" : {
+        "opaque" : false,
+        "hierarchical" : true
+      },
+      "path" : "/C:/Users/rahna/AppData/Local/Temp/ecfix/broken.epub",
+      "line" : -1,
+      "column" : -1,
+      "context" : null
+    } ],
+    "suggestion" : null
+  }, {
+    "ID" : "PKG-009",
+    "severity" : "ERROR",
+    "message" : "The file name \"OEBPS\\text\\chap_0011.xhtml\" contains characters that are not allowed in OCF file names: U+005C (\\).",
+    "additionalLocations" : 0,
+    "locations" : [ {
+      "url" : {
+        "opaque" : false,
+        "hierarchical" : true
+      },
+      "path" : "/C:/Users/rahna/AppData/Local/Temp/ecfix/broken.epub",
+      "line" : -1,
+      "column" : -1,
+      "context" : null
+    } ],
+    "suggestion" : null
+  }, {
+    "ID" : "PKG-009",
+    "severity" : "ERROR",
+    "message" : "The file name \"OEBPS\\text\\chap_0012.xhtml\" contains characters that are not allowed in OCF file names: U+005C (\\).",
+    "additionalLocations" : 0,
+    "locations" : [ {
+      "url" : {
+        "opaque" : false,
+        "hierarchical" : true
+      },
+      "path" : "/C:/Users/rahna/AppData/Local/Temp/ecfix/broken.epub",
+      "line" : -1,
+      "column" : -1,
+      "context" : null
+    } ],
+    "suggestion" : null
+  }, {
+    "ID" : "PKG-009",
+    "severity" : "ERROR",
+    "message" : "The file name \"OEBPS\\text\\chap_0013.xhtml\" contains characters that are not allowed in OCF file names: U+005C (\\).",
+    "additionalLocations" : 0,
+    "locations" : [ {
+      "url" : {
+        "opaque" : false,
+        "hierarchical" : true
+      },
+      "path" : "/C:/Users/rahna/AppData/Local/Temp/ecfix/broken.epub",
+      "line" : -1,
+      "column" : -1,
+      "context" : null
+    } ],
+    "suggestion" : null
+  }, {
+    "ID" : "PKG-009",
+    "severity" : "ERROR",
+    "message" : "The file name \"OEBPS\\text\\chap_0014.xhtml\" contains characters that are not allowed in OCF file names: U+005C (\\).",
+    "additionalLocations" : 0,
+    "locations" : [ {
+      "url" : {
+        "opaque" : false,
+        "hierarchical" : true
+      },
+      "path" : "/C:/Users/rahna/AppData/Local/Temp/ecfix/broken.epub",
+      "line" : -1,
+      "column" : -1,
+      "context" : null
+    } ],
+    "suggestion" : null
+  }, {
+    "ID" : "PKG-009",
+    "severity" : "ERROR",
+    "message" : "The file name \"OEBPS\\text\\chap_0015.xhtml\" contains characters that are not allowed in OCF file names: U+005C (\\).",
+    "additionalLocations" : 0,
+    "locations" : [ {
+      "url" : {
+        "opaque" : false,
+        "hierarchical" : true
+      },
+      "path" : "/C:/Users/rahna/AppData/Local/Temp/ecfix/broken.epub",
+      "line" : -1,
+      "column" : -1,
+      "context" : null
+    } ],
+    "suggestion" : null
+  }, {
+    "ID" : "PKG-009",
+    "severity" : "ERROR",
+    "message" : "The file name \"OEBPS\\text\\cover.xhtml\" contains characters that are not allowed in OCF file names: U+005C (\\).",
+    "additionalLocations" : 0,
+    "locations" : [ {
+      "url" : {
+        "opaque" : false,
+        "hierarchical" : true
+      },
+      "path" : "/C:/Users/rahna/AppData/Local/Temp/ecfix/broken.epub",
+      "line" : -1,
+      "column" : -1,
+      "context" : null
+    } ],
+    "suggestion" : null
+  }, {
+    "ID" : "PKG-009",
+    "severity" : "ERROR",
+    "message" : "The file name \"OEBPS\\text\\notes.xhtml\" contains characters that are not allowed in OCF file names: U+005C (\\).",
+    "additionalLocations" : 0,
+    "locations" : [ {
+      "url" : {
+        "opaque" : false,
+        "hierarchical" : true
+      },
+      "path" : "/C:/Users/rahna/AppData/Local/Temp/ecfix/broken.epub",
+      "line" : -1,
+      "column" : -1,
+      "context" : null
+    } ],
+    "suggestion" : null
+  }, {
+    "ID" : "PKG-009",
+    "severity" : "ERROR",
+    "message" : "The file name \"OEBPS\\toc.ncx\" contains characters that are not allowed in OCF file names: U+005C (\\).",
+    "additionalLocations" : 0,
+    "locations" : [ {
+      "url" : {
+        "opaque" : false,
+        "hierarchical" : true
+      },
+      "path" : "/C:/Users/rahna/AppData/Local/Temp/ecfix/broken.epub",
+      "line" : -1,
+      "column" : -1,
+      "context" : null
+    } ],
+    "suggestion" : null
+  }, {
+    "ID" : "RSC-002",
+    "severity" : "FATAL",
+    "message" : "Required META-INF/container.xml resource could not be found.",
+    "additionalLocations" : 0,
+    "locations" : [ {
+      "url" : {
+        "opaque" : false,
+        "hierarchical" : true
+      },
+      "path" : "/C:/Users/rahna/AppData/Local/Temp/ecfix/broken.epub",
+      "line" : -1,
+      "column" : -1,
+      "context" : null
+    } ],
+    "suggestion" : null
+  } ],
+  "customMessageFileName" : null,
+  "checker" : {
+    "path" : "C:\\Users\\rahna\\AppData\\Local\\Temp\\ecfix\\broken.epub",
+    "filename" : "broken.epub",
+    "checkerVersion" : "5.3.0",
+    "checkDate" : "12-08-2026 13:12:05",
+    "elapsedTime" : 184,
+    "nFatal" : 1,
+    "nError" : 22,
+    "nWarning" : 0,
+    "nUsage" : 0
+  },
+  "publication" : {
+    "publisher" : null,
+    "title" : null,
+    "creator" : [ ],
+    "date" : null,
+    "subject" : [ ],
+    "description" : null,
+    "rights" : null,
+    "identifier" : null,
+    "language" : null,
+    "nSpines" : 0,
+    "checkSum" : 0,
+    "renditionLayout" : "reflowable",
+    "renditionOrientation" : "auto",
+    "renditionSpread" : "auto",
+    "ePubVersion" : null,
+    "isScripted" : false,
+    "hasFixedFormat" : false,
+    "isBackwardCompatible" : true,
+    "hasAudio" : false,
+    "hasVideo" : false,
+    "charsCount" : 0,
+    "embeddedFonts" : [ ],
+    "refFonts" : [ ],
+    "hasEncryption" : false,
+    "hasSignatures" : false,
+    "contributors" : [ ]
+  },
+  "items" : [ {
+    "id" : "ePubCheck.NoManifestRef:META-INF\\container.xml",
+    "fileName" : "META-INF\\container.xml",
+    "media_type" : null,
+    "compressedSize" : 172,
+    "uncompressedSize" : 252,
+    "compressionMethod" : "Deflated",
+    "checkSum" : "21e799e9c3d7a83dabd70abe45287e683ccd34bec68bb442693bc3df07972",
+    "isSpineItem" : false,
+    "spineIndex" : null,
+    "isLinear" : false,
+    "isFixedFormat" : null,
+    "isScripted" : false,
+    "renditionLayout" : null,
+    "renditionOrientation" : null,
+    "renditionSpread" : null,
+    "referencedItems" : [ ]
+  }, {
+    "id" : "ePubCheck.NoManifestRef:OEBPS\\content.opf",
+    "fileName" : "OEBPS\\content.opf",
+    "media_type" : null,
+    "compressedSize" : 1983,
+    "uncompressedSize" : 5984,
+    "compressionMethod" : "Deflated",
+    "checkSum" : "4ff766f2109a928464a36fea5350c74ebf9cd0946a1b1f807c1d709cf4e6dc4f",
+    "isSpineItem" : false,
+    "spineIndex" : null,
+    "isLinear" : false,
+    "isFixedFormat" : null,
+    "isScripted" : false,
+    "renditionLayout" : null,
+    "renditionOrientation" : null,
+    "renditionSpread" : null,
+    "referencedItems" : [ ]
+  }, {
+    "id" : "ePubCheck.NoManifestRef:OEBPS\\images\\cover-image.jpg",
+    "fileName" : "OEBPS\\images\\cover-image.jpg",
+    "media_type" : null,
+    "compressedSize" : 107819,
+    "uncompressedSize" : 113689,
+    "compressionMethod" : "Deflated",
+    "checkSum" : "edbd395dc1686afb9c8414e3b5444a7e857dfc564d9de978832ed3b666879ac",
+    "isSpineItem" : false,
+    "spineIndex" : null,
+    "isLinear" : false,
+    "isFixedFormat" : null,
+    "isScripted" : false,
+    "renditionLayout" : null,
+    "renditionOrientation" : null,
+    "renditionSpread" : null,
+    "referencedItems" : [ ]
+  }, {
+    "id" : "ePubCheck.NoManifestRef:OEBPS\\nav.xhtml",
+    "fileName" : "OEBPS\\nav.xhtml",
+    "media_type" : null,
+    "compressedSize" : 747,
+    "uncompressedSize" : 2050,
+    "compressionMethod" : "Deflated",
+    "checkSum" : "73807a1ae5f9386054eaa540233ea935b9eaaac2c9cfe681a64695d1e169c20",
+    "isSpineItem" : false,
+    "spineIndex" : null,
+    "isLinear" : false,
+    "isFixedFormat" : null,
+    "isScripted" : false,
+    "renditionLayout" : null,
+    "renditionOrientation" : null,
+    "renditionSpread" : null,
+    "referencedItems" : [ ]
+  }, {
+    "id" : "ePubCheck.NoManifestRef:OEBPS\\text\\chap_0001.xhtml",
+    "fileName" : "OEBPS\\text\\chap_0001.xhtml",
+    "media_type" : null,
+    "compressedSize" : 269,
+    "uncompressedSize" : 409,
+    "compressionMethod" : "Deflated",
+    "checkSum" : "85e595e58e77b68d738af6e5af8838961a7b7aec4d804732e39255c2e55df1",
+    "isSpineItem" : false,
+    "spineIndex" : null,
+    "isLinear" : false,
+    "isFixedFormat" : null,
+    "isScripted" : false,
+    "renditionLayout" : null,
+    "renditionOrientation" : null,
+    "renditionSpread" : null,
+    "referencedItems" : [ ]
+  }, {
+    "id" : "ePubCheck.NoManifestRef:OEBPS\\text\\chap_0002.xhtml",
+    "fileName" : "OEBPS\\text\\chap_0002.xhtml",
+    "media_type" : null,
+    "compressedSize" : 486,
+    "uncompressedSize" : 749,
+    "compressionMethod" : "Deflated",
+    "checkSum" : "eafe2e848552d1f9ef216afab1cd9714f23e887a4efe0dac7604dffa940ee59",
+    "isSpineItem" : false,
+    "spineIndex" : null,
+    "isLinear" : false,
+    "isFixedFormat" : null,
+    "isScripted" : false,
+    "renditionLayout" : null,
+    "renditionOrientation" : null,
+    "renditionSpread" : null,
+    "referencedItems" : [ ]
+  }, {
+    "id" : "ePubCheck.NoManifestRef:OEBPS\\text\\chap_0003.xhtml",
+    "fileName" : "OEBPS\\text\\chap_0003.xhtml",
+    "media_type" : null,
+    "compressedSize" : 343,
+    "uncompressedSize" : 541,
+    "compressionMethod" : "Deflated",
+    "checkSum" : "b648ad8b5c8d26ce9f8d98faecd459bc6c95da0559bacf8489847efc8b0282",
+    "isSpineItem" : false,
+    "spineIndex" : null,
+    "isLinear" : false,
+    "isFixedFormat" : null,
+    "isScripted" : false,
+    "renditionLayout" : null,
+    "renditionOrientation" : null,
+    "renditionSpread" : null,
+    "referencedItems" : [ ]
+  }, {
+    "id" : "ePubCheck.NoManifestRef:OEBPS\\text\\chap_0004.xhtml",
+    "fileName" : "OEBPS\\text\\chap_0004.xhtml",
+    "media_type" : null,
+    "compressedSize" : 14229,
+    "uncompressedSize" : 47375,
+    "compressionMethod" : "Deflated",
+    "checkSum" : "59bef0347b2d59b95057ae96f74cddb46ecc2f54f2a5b9c2341090dc97765f",
+    "isSpineItem" : false,
+    "spineIndex" : null,
+    "isLinear" : false,
+    "isFixedFormat" : null,
+    "isScripted" : false,
+    "renditionLayout" : null,
+    "renditionOrientation" : null,
+    "renditionSpread" : null,
+    "referencedItems" : [ ]
+  }, {
+    "id" : "ePubCheck.NoManifestRef:OEBPS\\text\\chap_0005.xhtml",
+    "fileName" : "OEBPS\\text\\chap_0005.xhtml",
+    "media_type" : null,
+    "compressedSize" : 11941,
+    "uncompressedSize" : 39383,
+    "compressionMethod" : "Deflated",
+    "checkSum" : "43efa02bd025c576a914ab6ee9279dcd72a29e6fbf8de34e95a29430a5dfd",
+    "isSpineItem" : false,
+    "spineIndex" : null,
+    "isLinear" : false,
+    "isFixedFormat" : null,
+    "isScripted" : false,
+    "renditionLayout" : null,
+    "renditionOrientation" : null,
+    "renditionSpread" : null,
+    "referencedItems" : [ ]
+  }, {
+    "id" : "ePubCheck.NoManifestRef:OEBPS\\text\\chap_0006.xhtml",
+    "fileName" : "OEBPS\\text\\chap_0006.xhtml",
+    "media_type" : null,
+    "compressedSize" : 12058,
+    "uncompressedSize" : 40125,
+    "compressionMethod" : "Deflated",
+    "checkSum" : "3c8a518398da8d87912bc7b0d926bb333db7ab9bacce23c447e0d382853b951f",
+    "isSpineItem" : false,
+    "spineIndex" : null,
+    "isLinear" : false,
+    "isFixedFormat" : null,
+    "isScripted" : false,
+    "renditionLayout" : null,
+    "renditionOrientation" : null,
+    "renditionSpread" : null,
+    "referencedItems" : [ ]
+  }, {
+    "id" : "ePubCheck.NoManifestRef:OEBPS\\text\\chap_0007.xhtml",
+    "fileName" : "OEBPS\\text\\chap_0007.xhtml",
+    "media_type" : null,
+    "compressedSize" : 13810,
+    "uncompressedSize" : 46266,
+    "compressionMethod" : "Deflated",
+    "checkSum" : "4cf36fd2b773d6e8f102196aa837120f8398263f360409a17565197d1ad3e5",
+    "isSpineItem" : false,
+    "spineIndex" : null,
+    "isLinear" : false,
+    "isFixedFormat" : null,
+    "isScripted" : false,
+    "renditionLayout" : null,
+    "renditionOrientation" : null,
+    "renditionSpread" : null,
+    "referencedItems" : [ ]
+  }, {
+    "id" : "ePubCheck.NoManifestRef:OEBPS\\text\\chap_0008.xhtml",
+    "fileName" : "OEBPS\\text\\chap_0008.xhtml",
+    "media_type" : null,
+    "compressedSize" : 11838,
+    "uncompressedSize" : 39177,
+    "compressionMethod" : "Deflated",
+    "checkSum" : "7b6546c61224bfb5aac998034f95388e620d1106ce2f1ac5b762aa2f5bfce4",
+    "isSpineItem" : false,
+    "spineIndex" : null,
+    "isLinear" : false,
+    "isFixedFormat" : null,
+    "isScripted" : false,
+    "renditionLayout" : null,
+    "renditionOrientation" : null,
+    "renditionSpread" : null,
+    "referencedItems" : [ ]
+  }, {
+    "id" : "ePubCheck.NoManifestRef:OEBPS\\text\\chap_0009.xhtml",
+    "fileName" : "OEBPS\\text\\chap_0009.xhtml",
+    "media_type" : null,
+    "compressedSize" : 16911,
+    "uncompressedSize" : 58589,
+    "compressionMethod" : "Deflated",
+    "checkSum" : "51a771c1eb50c7f34c9b6520daf7bf72222bfd66f0b0466de0df8eebcd0e199",
+    "isSpineItem" : false,
+    "spineIndex" : null,
+    "isLinear" : false,
+    "isFixedFormat" : null,
+    "isScripted" : false,
+    "renditionLayout" : null,
+    "renditionOrientation" : null,
+    "renditionSpread" : null,
+    "referencedItems" : [ ]
+  }, {
+    "id" : "ePubCheck.NoManifestRef:OEBPS\\text\\chap_0010.xhtml",
+    "fileName" : "OEBPS\\text\\chap_0010.xhtml",
+    "media_type" : null,
+    "compressedSize" : 13667,
+    "uncompressedSize" : 46765,
+    "compressionMethod" : "Deflated",
+    "checkSum" : "c519a191d67dd75610c9ad371cc0ea9cd6a6fdacd4c1869396e3a3ea80674",
+    "isSpineItem" : false,
+    "spineIndex" : null,
+    "isLinear" : false,
+    "isFixedFormat" : null,
+    "isScripted" : false,
+    "renditionLayout" : null,
+    "renditionOrientation" : null,
+    "renditionSpread" : null,
+    "referencedItems" : [ ]
+  }, {
+    "id" : "ePubCheck.NoManifestRef:OEBPS\\text\\chap_0011.xhtml",
+    "fileName" : "OEBPS\\text\\chap_0011.xhtml",
+    "media_type" : null,
+    "compressedSize" : 8618,
+    "uncompressedSize" : 28504,
+    "compressionMethod" : "Deflated",
+    "checkSum" : "b434c59afecb6dd9f3cc6a6e26e3ef6217fa33bc1139c79af769fcf7873b68",
+    "isSpineItem" : false,
+    "spineIndex" : null,
+    "isLinear" : false,
+    "isFixedFormat" : null,
+    "isScripted" : false,
+    "renditionLayout" : null,
+    "renditionOrientation" : null,
+    "renditionSpread" : null,
+    "referencedItems" : [ ]
+  }, {
+    "id" : "ePubCheck.NoManifestRef:OEBPS\\text\\chap_0012.xhtml",
+    "fileName" : "OEBPS\\text\\chap_0012.xhtml",
+    "media_type" : null,
+    "compressedSize" : 14259,
+    "uncompressedSize" : 49031,
+    "compressionMethod" : "Deflated",
+    "checkSum" : "8cabd6947976b1c12698a799e87c42adc67487ce29b0743037bd54ec91882",
+    "isSpineItem" : false,
+    "spineIndex" : null,
+    "isLinear" : false,
+    "isFixedFormat" : null,
+    "isScripted" : false,
+    "renditionLayout" : null,
+    "renditionOrientation" : null,
+    "renditionSpread" : null,
+    "referencedItems" : [ ]
+  }, {
+    "id" : "ePubCheck.NoManifestRef:OEBPS\\text\\chap_0013.xhtml",
+    "fileName" : "OEBPS\\text\\chap_0013.xhtml",
+    "media_type" : null,
+    "compressedSize" : 9728,
+    "uncompressedSize" : 32208,
+    "compressionMethod" : "Deflated",
+    "checkSum" : "9b9cf09482ae75bb7d84fd0c122cc603af4fda6f7abcf65925a3d264ffc07d",
+    "isSpineItem" : false,
+    "spineIndex" : null,
+    "isLinear" : false,
+    "isFixedFormat" : null,
+    "isScripted" : false,
+    "renditionLayout" : null,
+    "renditionOrientation" : null,
+    "renditionSpread" : null,
+    "referencedItems" : [ ]
+  }, {
+    "id" : "ePubCheck.NoManifestRef:OEBPS\\text\\chap_0014.xhtml",
+    "fileName" : "OEBPS\\text\\chap_0014.xhtml",
+    "media_type" : null,
+    "compressedSize" : 12508,
+    "uncompressedSize" : 42061,
+    "compressionMethod" : "Deflated",
+    "checkSum" : "e68936c58b1816585093a84f33d15f17e3182b78f4da8c6ae9c942df146c8b",
+    "isSpineItem" : false,
+    "spineIndex" : null,
+    "isLinear" : false,
+    "isFixedFormat" : null,
+    "isScripted" : false,
+    "renditionLayout" : null,
+    "renditionOrientation" : null,
+    "renditionSpread" : null,
+    "referencedItems" : [ ]
+  }, {
+    "id" : "ePubCheck.NoManifestRef:OEBPS\\text\\chap_0015.xhtml",
+    "fileName" : "OEBPS\\text\\chap_0015.xhtml",
+    "media_type" : null,
+    "compressedSize" : 13987,
+    "uncompressedSize" : 48834,
+    "compressionMethod" : "Deflated",
+    "checkSum" : "12ec2e57fc8125aa5f38ea4068e4a4b4acc192478b8e509217619a9b9f8cd4c4",
+    "isSpineItem" : false,
+    "spineIndex" : null,
+    "isLinear" : false,
+    "isFixedFormat" : null,
+    "isScripted" : false,
+    "renditionLayout" : null,
+    "renditionOrientation" : null,
+    "renditionSpread" : null,
+    "referencedItems" : [ ]
+  }, {
+    "id" : "ePubCheck.NoManifestRef:OEBPS\\text\\cover.xhtml",
+    "fileName" : "OEBPS\\text\\cover.xhtml",
+    "media_type" : null,
+    "compressedSize" : 240,
+    "uncompressedSize" : 342,
+    "compressionMethod" : "Deflated",
+    "checkSum" : "217173464b462e776b4e14bfdc1fb531bea9471351bfc9f2e4c26a641af27d",
+    "isSpineItem" : false,
+    "spineIndex" : null,
+    "isLinear" : false,
+    "isFixedFormat" : null,
+    "isScripted" : false,
+    "renditionLayout" : null,
+    "renditionOrientation" : null,
+    "renditionSpread" : null,
+    "referencedItems" : [ ]
+  }, {
+    "id" : "ePubCheck.NoManifestRef:OEBPS\\text\\notes.xhtml",
+    "fileName" : "OEBPS\\text\\notes.xhtml",
+    "media_type" : null,
+    "compressedSize" : 1668,
+    "uncompressedSize" : 5354,
+    "compressionMethod" : "Deflated",
+    "checkSum" : "f0313ed478e4a481771de42b439057875f53109227d919e7b8e7bba434d390df",
+    "isSpineItem" : false,
+    "spineIndex" : null,
+    "isLinear" : false,
+    "isFixedFormat" : null,
+    "isScripted" : false,
+    "renditionLayout" : null,
+    "renditionOrientation" : null,
+    "renditionSpread" : null,
+    "referencedItems" : [ ]
+  }, {
+    "id" : "ePubCheck.NoManifestRef:OEBPS\\toc.ncx",
+    "fileName" : "OEBPS\\toc.ncx",
+    "media_type" : null,
+    "compressedSize" : 865,
+    "uncompressedSize" : 3468,
+    "compressionMethod" : "Deflated",
+    "checkSum" : "be7a405bdf6a5159e2d89e47f4de539121522950c618ebca43a868f9f1a",
+    "isSpineItem" : false,
+    "spineIndex" : null,
+    "isLinear" : false,
+    "isFixedFormat" : null,
+    "isScripted" : false,
+    "renditionLayout" : null,
+    "renditionOrientation" : null,
+    "renditionSpread" : null,
+    "referencedItems" : [ ]
+  }, {
+    "id" : "ePubCheck.NoManifestRef:mimetype",
+    "fileName" : "mimetype",
+    "media_type" : null,
+    "compressedSize" : 22,
+    "uncompressedSize" : 20,
+    "compressionMethod" : "Deflated",
+    "checkSum" : "e468e350d1143eb648f6c7bbd63111ec544a361ca74ecef256ac91f48b",
+    "isSpineItem" : false,
+    "spineIndex" : null,
+    "isLinear" : false,
+    "isFixedFormat" : null,
+    "isScripted" : false,
+    "renditionLayout" : null,
+    "renditionOrientation" : null,
+    "renditionSpread" : null,
+    "referencedItems" : [ ]
+  } ]
+}

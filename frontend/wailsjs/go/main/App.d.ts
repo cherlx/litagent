@@ -4,6 +4,8 @@ import {main} from '../models';
 
 export function ApplyCover():Promise<void>;
 
+export function CheckEPUB(arg1:string):Promise<main.Report>;
+
 export function CleanTitleTags(arg1:string):Promise<string>;
 
 export function ClearCover():Promise<void>;

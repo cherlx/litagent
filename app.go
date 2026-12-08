@@ -8,12 +8,14 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 	"unicode"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"litagent/core/cover"
 	"litagent/core/epub"
+	"litagent/core/epubcheck"
 	"litagent/core/fb2"
 	"litagent/core/model"
 	"litagent/core/rules"
@@ -103,6 +105,30 @@ type LoadResult struct {
 // payload. Capping per rule (not by a global document-order prefix) guarantees
 // every rule with findings is represented, so clicking any rule shows examples.
 const perRuleCap = 200
+
+// CheckEPUB validates an EPUB with the official EPUBCheck (5.3.0). An empty
+// path opens a file picker. The validator is optional: without a Java runtime
+// and epubcheck.jar the call returns ErrUnavailable and the UI hides it.
+func (a *App) CheckEPUB(path string) (*epubcheck.Report, error) {
+	if path == "" {
+		p, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
+			Title:   "Проверить EPUB",
+			Filters: []runtime.FileFilter{{DisplayName: "EPUB файлы (*.epub)", Pattern: "*.epub"}},
+		})
+		if err != nil {
+			return nil, err
+		}
+		if p == "" {
+			return nil, nil // cancelled
+		}
+		path = p
+	}
+	runner, err := epubcheck.Locate()
+	if err != nil {
+		return nil, err
+	}
+	return epubcheck.Run(runner.Java, runner.Jar, path, 120*time.Second)
+}
 
 // --- bound methods ---------------------------------------------------------
 

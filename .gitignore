@@ -13,3 +13,6 @@ out.epub
 
 # Local planning notes (not for the repo)
 plans/
+
+# EPUB 3.3 validation runtime (built by scripts/prepare-epubcheck-runtime.ps1)
+core/epubcheck/epubcheck-runtime.zip

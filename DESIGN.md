@@ -195,9 +195,19 @@ OEBPS/images/…
 ```
 
 ### 3.11 Валидация
-- Внутренние проверки: битые ссылки, отсутствующие картинки, корректность OPF/manifest/spine,
-  валидность XHTML.
-- Полноценный epubcheck (Java) офлайн-портабл не тащим; рекомендуем в README как внешний шаг.
+Три уровня:
+1. **Lint модели** (`epub.Lint`, до сборки): главы без названия/пустые, дубли id,
+   сноски без цели и без ссылок, внутренние ссылки в никуда, картинки без файла и
+   неиспользуемые, обложка вне manifest, некорректный ISBN. Предупреждения видны в
+   сводке, экспорт не блокируют.
+2. **Самопроверка экспорта**: EPUB собирается в память, тут же разбирается нашим
+   парсером и сравнивается с моделью по числу абзацев и noteref. Расхождение — ошибка,
+   файл не пишется.
+3. **EPUBCheck 5.3.0** (официальный валидатор, эталон EPUB 3.3) — кнопка
+   «Проверить EPUB…». В full-сборке JRE и epubcheck.jar вшиты в exe (`-tags epubcheck`,
+   распаковка в `%LOCALAPPDATA%\litagent\runtime\5.3.0`); в lite-сборке ищется
+   системный `java` + `epubcheck.jar` (`LITAGENT_EPUBCHECK`, `tools/epubcheck/`).
+   Отчёт (`--json`) парсится в `[]epubcheck.Issue`.
 
 ### 3.12 EPUB как вход (round-trip)
 `core/epub/parser.go` разбирает EPUB 2/3 обратно в `model.Book`, чтобы повторная
@@ -207,20 +217,23 @@ OEBPS/images/…
   `Paragraph.Heading`); `p[class="st-…"]` → `Paragraph.Style`.
 - **Инлайн:** `a` → `Link` (в т.ч. `epub:type="noteref"`), `em/i/strong/b/s/sub/sup/code`,
   `span.st-…` → именованный стиль, `img` → `Image`/`InlineImage`.
-- **Блоки:** epigraph, cite, poem/stanza, table, empty-line, subtitle, text-author, image.
-  Пробелы на границах инлайн-тегов сохраняются (без склейки слов).
+- **Блоки:** epigraph/cite (`blockquote`), poem/stanza, table, empty-line, subtitle,
+  text-author, image. Пробелы на границах инлайн-тегов сохраняются.
 - **Сноски:** `aside[epub:type="footnote"]` → `book.Notes`; ссылки вида
-  `file.xhtml#frag` нормализуются в `#frag`, билдер переразрешает их при сборке.
+  `file.xhtml#frag` нормализуются в `#frag`, билдер переразрешает их при сборке;
+  служебные `<a class="backlink">` игнорируются.
 - **Ресурсы:** все `image/*` из manifest (не только обложка); обложка по
   `guide[type="cover"]` / `meta name="cover"` / `properties="cover-image"` не дублируется в body.
 - **Метаданные:** title, creators/contributors + role, language, publisher, date,
-  subjects, description, series, cover; `dc:identifier` (UUID) → `DocID`, ISBN — из
-  `dc:source`.
-- **Не переносится:** издательский CSS и шрифты — выход всегда собирается с
-  Kindle-safe `style.css` (§3.8). Вёрстка унифицируется, семантика сохраняется.
+  subjects, description, series, cover; уникальный идентификатор берётся по
+  `package/@unique-identifier`, ISBN — из `dc:identifier` с `identifier-type`
+  (или `urn:isbn:`/`dc:source` в старых книгах).
+- **Не переносится:** издательский CSS и шрифты — выход всегда без CSS (§3.8);
+  вся книга нормализуется в Unicode NFC.
 
 Инвариант: `FB2/EPUB → EPUB → EPUB` не теряет оглавление, сноски, иллюстрации,
-инлайн-форматирование и метаданные (тест `TestParseRoundTrip`).
+инлайн-форматирование и метаданные (тест `TestParseRoundTrip`, плюс самопроверка
+экспорта).
 
 ---
 
@@ -271,6 +284,19 @@ type Rule struct {
 
 > Так как A+B авто, риск-правила (склейка, смешанный алфавит, ё) защищены гейтом/словарём
 > или понижены до C. Полный журнал + бэкап делают любые авто-правки откатываемыми.
+
+#### 4.4.1 Guard для правил, меняющих слова
+`dehyph`, `yo-restore`, `mixed-alpha`, `ocr-digit`, `glued-words` работают на уровне
+«правило × текстовый узел» (`core/rules/guard.go`). После правки узел проверяется:
+- длина результата в пределах 0.95–1.08 от исходной;
+- последовательность цифр не изменилась;
+- изменённых токенов не больше `len/60` (минимум 1);
+- сходство токенов ≥ 0.85.
+
+Провал → узел остаётся нетронутым, finding этого узла отбрасывается, счётчик
+`engine.GuardRejected()` показывается в UI («Отклонено»). Чисто типографские правила
+(пробелы, кавычки, тире, NBSP) guard'ом не ограничиваются.
+
 
 ### 4.5 Каталог правил
 
