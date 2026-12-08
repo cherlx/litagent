@@ -8,6 +8,8 @@ out.epub
 
 # Test / sample books (copyrighted, not for distribution)
 *.fb2
+# The hand-made fixture is ours and is committed; real books stay ignored.
+!core/fb2/testdata/sample.fb2
 
 # Local planning notes (not for the repo)
 plans/
