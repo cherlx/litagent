@@ -59,20 +59,23 @@ type RuleMeta struct {
 	Level    Confidence
 }
 
-// Catalog returns metadata for every rule, in order.
+// Catalog returns metadata for every rule, in order: the text pipeline, then
+// the structural rules that rewrite the book as a whole.
 func Catalog() []RuleMeta {
-	out := make([]RuleMeta, 0, len(pipeline))
+	out := make([]RuleMeta, 0, len(pipeline)+1)
 	for _, s := range pipeline {
 		out = append(out, RuleMeta{ID: s.id, Name: s.name, Category: s.category, Level: s.level})
 	}
+	out = append(out, RuleMeta{ID: idMissingImages, Name: nameMissingImages, Category: "structure", Level: ConfA})
 	return out
 }
 
 // AllRuleIDs returns the ids of every rule.
 func AllRuleIDs() []string {
-	out := make([]string, 0, len(pipeline))
+	out := make([]string, 0, len(pipeline)+1)
 	for _, s := range pipeline {
 		out = append(out, s.id)
 	}
+	out = append(out, idMissingImages)
 	return out
 }
