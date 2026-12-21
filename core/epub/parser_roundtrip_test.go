@@ -365,8 +365,11 @@ func TestParseRoundTrip(t *testing.T) {
 	if n := strings.Count(chap, `class="backlink"`); n != 1 {
 		t.Errorf("backlink count = %d, want 1 (must not accumulate):\n%s", n, chap)
 	}
-	if !strings.Contains(chap, `class="backlink"><a href="#noteref-1"`) {
-		t.Errorf("backlink does not point at the reference:\n%s", chap)
+	if !strings.Contains(chap, `class="backlink" epub:type="noteref" href="#noteref-1">1.</a> Сноска.`) {
+		t.Errorf("footnote does not open with its number link back:\n%s", chap)
+	}
+	if strings.Contains(chap, "↩") || strings.Contains(chap, `<p class="backlink">`) {
+		t.Errorf("unexpected trailing backlink:\n%s", chap)
 	}
 	if !strings.Contains(chap, `слово <em>курсив</em>`) {
 		t.Errorf("inline emphasis or space around it lost:\n%s", chap)

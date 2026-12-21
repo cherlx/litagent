@@ -572,6 +572,7 @@ type xhtmlParser struct {
 	notesDoc    bool
 	out         *parseOutput
 	doc         docResult
+	backLabel   *[]model.Inline // captures the leading note backlink as the note title
 }
 
 // sectionState is the mutable state of one section while its subtree is read.
@@ -787,7 +788,18 @@ func (p *xhtmlParser) parseParagraph(e xml.StartElement, st *sectionState) model
 		p.skipElement(e)
 		return nil
 	}
-	in := p.parseInlines("p")
+	var in []model.Inline
+	if st.note && !st.titleSeen && !hasClass(e, "note-title") {
+		var label []model.Inline
+		p.backLabel = &label
+		in = p.parseInlines("p")
+		p.backLabel = nil
+		if len(label) > 0 {
+			p.setTitle(st, [][]model.Inline{label})
+		}
+	} else {
+		in = p.parseInlines("p")
+	}
 
 	switch {
 	case hasClass(e, "empty-line"):
@@ -1067,7 +1079,10 @@ func (p *xhtmlParser) parseInlinesRaw(stop string) []model.Inline {
 			switch name {
 			case "a":
 				if hasClass(t, "backlink") {
-					p.skipElement(t)
+					kids := p.parseInlinesRaw("a")
+					if p.backLabel != nil && len(*p.backLabel) == 0 {
+						*p.backLabel = kids
+					}
 					break
 				}
 				link := &model.Link{

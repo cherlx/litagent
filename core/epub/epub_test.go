@@ -398,11 +398,8 @@ func TestBuildWellFormedXML(t *testing.T) {
 func TestBuildPopupFootnotes(t *testing.T) {
 	files := buildSample(t)
 	chap := files["OEBPS/text/chap_0001.xhtml"]
-	if !strings.Contains(chap, `epub:type="noteref"`) {
-		t.Error("chapter missing noteref")
-	}
-	if !strings.Contains(chap, `href="#note1"`) {
-		t.Errorf("noteref href is not local to the chapter:\n%s", chap)
+	if !strings.Contains(chap, `<sup><a href="#note1" epub:type="noteref" id="noteref-1">[1]</a></sup>`) {
+		t.Errorf("chapter missing superscript local noteref:\n%s", chap)
 	}
 	if strings.Contains(chap, "notes.xhtml") {
 		t.Errorf("noteref still points at notes.xhtml:\n%s", chap)
@@ -410,8 +407,11 @@ func TestBuildPopupFootnotes(t *testing.T) {
 	if !strings.Contains(chap, `<aside epub:type="footnote" id="note1" class="note">`) {
 		t.Errorf("chapter missing embedded footnote aside:\n%s", chap)
 	}
-	if !strings.Contains(chap, `class="backlink"><a href="#noteref-1"`) {
-		t.Errorf("backlink is not local to the chapter:\n%s", chap)
+	if !strings.Contains(chap, `<p><a class="backlink" epub:type="noteref" href="#noteref-1">1.</a> `) {
+		t.Errorf("footnote does not open with its number link back:\n%s", chap)
+	}
+	if strings.Contains(chap, "↩") || strings.Contains(chap, `<p class="backlink">`) {
+		t.Errorf("footnote has a trailing backlink (Kindle may leak it into the popup):\n%s", chap)
 	}
 	if _, ok := files["OEBPS/text/notes.xhtml"]; ok {
 		t.Error("referenced footnote duplicated into notes.xhtml")

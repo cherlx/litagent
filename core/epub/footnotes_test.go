@@ -124,9 +124,11 @@ func TestFootnotesEmbeddedInCitingChapters(t *testing.T) {
 	notes := files["OEBPS/text/notes.xhtml"]
 
 	for _, want := range []string{
-		`href="#n1"`, `<aside epub:type="footnote" id="n1" class="note">`, "Сноска 1.",
+		`<sup><a href="#n1" epub:type="noteref" id="noteref-1">1</a></sup>`,
+		`<aside epub:type="footnote" id="n1" class="note">`, "Сноска 1.",
 		`href="#shared"`, `<aside epub:type="footnote" id="shared" class="note">`, "Общая сноска.",
-		`class="backlink"><a href="#noteref-1"`, `class="backlink"><a href="#noteref-2"`,
+		`class="backlink" epub:type="noteref" href="#noteref-1">1.</a> Сноска 1.`,
+		`class="backlink" epub:type="noteref" href="#noteref-2">`,
 	} {
 		if !strings.Contains(c1, want) {
 			t.Errorf("chapter 1 missing %q:\n%s", want, c1)
@@ -137,9 +139,11 @@ func TestFootnotesEmbeddedInCitingChapters(t *testing.T) {
 	}
 
 	for _, want := range []string{
-		`href="#n2"`, `<aside epub:type="footnote" id="n2" class="note">`, "Сноска 2.",
+		`<sup><a href="#n2" epub:type="noteref" id="noteref-3">3</a></sup>`,
+		`<aside epub:type="footnote" id="n2" class="note">`, "Сноска 2.",
 		`href="#shared"`, `<aside epub:type="footnote" id="shared" class="note">`,
-		`class="backlink"><a href="#noteref-3"`, `class="backlink"><a href="#noteref-4"`,
+		`class="backlink" epub:type="noteref" href="#noteref-3">2.</a> Сноска 2.`,
+		`class="backlink" epub:type="noteref" href="#noteref-4">`,
 	} {
 		if !strings.Contains(c2, want) {
 			t.Errorf("chapter 2 missing %q:\n%s", want, c2)

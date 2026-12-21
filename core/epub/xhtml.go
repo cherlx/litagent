@@ -17,7 +17,7 @@ func (b *builder) renderDoc(pl *plan, d *doc) string {
 	w.WriteString("<title>" + escText(d.title) + "</title>\n")
 	w.WriteString("</head>\n<body>\n")
 
-	r := &renderer{b: b, pl: pl, file: d.file, w: &w, chapter: d.kind == kindChapter}
+	r := &renderer{b: b, pl: pl, file: d.file, w: &w, chapter: d.kind == kindChapter, inSup: false}
 	switch d.kind {
 	case kindCover:
 		r.renderCover()
@@ -41,6 +41,7 @@ type renderer struct {
 	pl      *plan
 	file    string
 	chapter bool
+	inSup   bool
 	w       *strings.Builder
 }
 
@@ -64,24 +65,70 @@ func (r *renderer) renderEmbeddedNote(file string, n *model.Section) {
 	r.renderNote(n, back)
 }
 
+// noteBackLabel is the text of the note's leading link back to the reference:
+// the note number with a trailing dot, as in the Kindle Publishing Guidelines.
+func noteBackLabel(n *model.Section) string {
+	label := strings.TrimSpace(model.InlinesText(blocksInline(n.Title)))
+	if label == "" {
+		return "↩"
+	}
+	last := label[len(label)-1]
+	if (last >= '0' && last <= '9') || (last >= 'a' && last <= 'z') || (last >= 'A' && last <= 'Z') {
+		label += "."
+	}
+	return label
+}
+
 func (r *renderer) renderNote(n *model.Section, back *backRef) {
 	frag := r.pl.fragOf[n]
 	if frag == "" {
 		frag = safeID(n.ID)
 	}
 	r.w.WriteString(`<aside epub:type="footnote" id="` + frag + `" class="note">` + "\n")
-	if len(n.Title) > 0 {
-		r.w.WriteString(`<p class="note-title">`)
-		r.renderInlines(blocksInline(n.Title))
-		r.w.WriteString("</p>\n")
-	}
-	r.renderBlocks(n.Content)
-	if back != nil {
+	if back == nil {
+		if len(n.Title) > 0 {
+			r.w.WriteString(`<p class="note-title">`)
+			r.renderInlines(blocksInline(n.Title))
+			r.w.WriteString("</p>\n")
+		}
+		r.renderBlocks(n.Content)
+	} else {
 		href := "#" + back.id
 		if back.file != r.file {
 			href = relHref(r.file, back.file, back.id)
 		}
-		r.w.WriteString(`<p class="backlink"><a href="` + escAttr(href) + `">↩</a></p>` + "\n")
+		// Kindle shows the footnote popup from the target up to the next link, so
+		// the note opens with its number as the link back to the reference.
+		leading := func(id string) {
+			r.w.WriteString("<p")
+			if id != "" {
+				r.w.WriteString(` id="` + id + `"`)
+			}
+			r.w.WriteString(`><a class="backlink" epub:type="noteref" href="` + escAttr(href) + `">` + escText(noteBackLabel(n)) + `</a>`)
+		}
+		content := n.Content
+		merged := false
+		if len(content) > 0 {
+			if p, ok := content[0].(*model.Paragraph); ok && ParagraphKept(p) {
+				id := r.pl.paraFrag[p]
+				if id == "" {
+					id = safeID(p.ID)
+				}
+				leading(id)
+				if len(p.Inlines) > 0 {
+					r.w.WriteString(" ")
+					r.renderInlines(p.Inlines)
+				}
+				r.w.WriteString("</p>\n")
+				content = content[1:]
+				merged = true
+			}
+		}
+		if !merged {
+			leading("")
+			r.w.WriteString("</p>\n")
+		}
+		r.renderBlocks(content)
 	}
 	r.w.WriteString("</aside>\n")
 }
@@ -302,13 +349,22 @@ func (r *renderer) renderInlines(in []model.Inline) {
 				continue
 			}
 			open, close := styleTags(n)
+			wasSup := r.inSup
+			if n.Kind == model.StyleSup {
+				r.inSup = true
+			}
 			r.w.WriteString(open)
 			r.renderInlines(n.Children)
 			r.w.WriteString(close)
+			r.inSup = wasSup
 		case *model.Link:
 			href := r.resolveHref(n.Href)
 			if h, ok := r.pl.noterefHref[n]; ok {
 				href = h
+			}
+			sup := n.Note && !r.inSup
+			if sup {
+				r.w.WriteString("<sup>")
 			}
 			r.w.WriteString(`<a href="` + escAttr(href) + `"`)
 			if n.Note {
@@ -320,6 +376,9 @@ func (r *renderer) renderInlines(in []model.Inline) {
 			r.w.WriteString(">")
 			r.renderInlines(n.Children)
 			r.w.WriteString("</a>")
+			if sup {
+				r.w.WriteString("</sup>")
+			}
 		case *model.InlineImage:
 			src := r.imgSrc(n.Href)
 			if src != "" {
