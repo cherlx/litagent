@@ -433,6 +433,11 @@ func (a *App) runInternal(enabled []string, defaults bool) (*LoadResult, error) 
 		return nil, fmt.Errorf("неподдерживаемый формат: %s (поддерживаются .fb2 и .epub)", ext)
 	}
 
+	// Recover section titles from obvious heading paragraphs and drop the
+	// duplicate plain-text TOC page before linting, so both the warnings and
+	// the generated navigation reflect the real chapter titles.
+	model.PrepareHeadings(book)
+
 	// Lint before the rules: "Замечания" describes defects of the source file,
 	// so a warning must not disappear because a rule removed the element.
 	warnings := lintMessages(book)

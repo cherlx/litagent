@@ -187,6 +187,51 @@ func TestRunWithDefaultsUsesDetectedLanguageProfile(t *testing.T) {
 	}
 }
 
+func TestRunRecoversTitlesAndDropsPlainTOC(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "headings.fb2")
+	const src = `<?xml version="1.0" encoding="utf-8"?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">
+<description><title-info><book-title>Headings</book-title><lang>en</lang></title-info></description>
+<body>
+<section><p>Table of Contents</p><p>Chapter 1</p><p>Chapter 2</p><p>Chapter 3</p></section>
+<section><p>1</p><p>It was a long and ordinary Tuesday in the office.</p></section>
+<section><p>Chapter 2</p><p>Another chapter body.</p></section>
+</body></FictionBook>`
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a := NewApp()
+	a.path = path
+	res, err := a.run(nil)
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	a.mu.Lock()
+	secs := a.book.Bodies[0].Sections
+	a.mu.Unlock()
+	if len(secs) != 2 {
+		t.Fatalf("sections = %d, want 2 (plain TOC dropped)", len(secs))
+	}
+	got := []string{}
+	for _, s := range secs {
+		txt := ""
+		for _, b := range s.Title {
+			if p, ok := b.(*model.Paragraph); ok {
+				txt += model.InlinesText(p.Inlines)
+			}
+		}
+		got = append(got, txt)
+	}
+	if got[0] != "1" || got[1] != "Chapter 2" {
+		t.Errorf("titles = %v, want [1 Chapter 2]", got)
+	}
+	for _, w := range res.Warnings {
+		if strings.Contains(w, "Глав без названия") {
+			t.Errorf("unexpected untitled warning after recovery: %s", w)
+		}
+	}
+}
+
 func TestSelfCheckPassesOnBuiltBook(t *testing.T) {
 	a := NewApp()
 	a.path = sampleFB2

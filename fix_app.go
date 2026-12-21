@@ -10,6 +10,7 @@ import (
 
 	"litagent/core/epub"
 	"litagent/core/epubcheck"
+	"litagent/core/model"
 	"litagent/core/rules"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -60,6 +61,7 @@ func (a *App) fixEPUB(path, out string) (*FixEPUBResult, error) {
 	if err != nil {
 		return nil, err // includes epub.ErrDRMProtected
 	}
+	model.PrepareHeadings(book)
 	rules.DefaultEngineFor(rules.DetectLang(book)).Run(book)
 	warnings := lintMessages(book)
 

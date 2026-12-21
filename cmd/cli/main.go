@@ -13,6 +13,7 @@ import (
 
 	"litagent/core/epub"
 	"litagent/core/fb2"
+	"litagent/core/model"
 	"litagent/core/rules"
 )
 
@@ -48,6 +49,7 @@ func run(in, out string) error {
 	if err != nil {
 		return fmt.Errorf("parse: %w", err)
 	}
+	model.PrepareHeadings(book)
 
 	findings := rules.DefaultEngineFor(rules.DetectLang(book)).Run(book)
 	reportFindings(findings)
