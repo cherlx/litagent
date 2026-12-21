@@ -113,8 +113,8 @@ func drawCover(dst *image.RGBA, src image.Image) {
 	xdraw.CatmullRom.Scale(dst, db, src, srcRect, xdraw.Over, nil)
 }
 
-// drawPlate measures the title/author, draws the white plate (warm frame + soft
-// shadow) near the top of the cover and renders the text centred inside it.
+// drawPlate measures the title/author, draws the white plate (warm frame) near
+// the top of the cover and renders the text centred inside it.
 func drawPlate(dst *image.RGBA, cfg Config, title, author string) error {
 	if strings.TrimSpace(title) == "" {
 		title = "Без названия"
@@ -169,9 +169,7 @@ func drawPlate(dst *image.RGBA, cfg Config, title, author string) error {
 	plateRect := image.Rect(cx-plateW/2, top, cx+plateW/2, top+plateH)
 	radius := maxi(8, W/40)
 
-	// Soft shadow, warm frame, white plate (drawn back-to-front).
-	shadow := plateRect.Add(image.Pt(maxi(6, W/120), maxi(8, H/140)))
-	fillRoundRect(dst, shadow, radius, color.RGBA{0, 0, 0, 70})
+	// Warm frame and white plate (drawn back-to-front).
 	fillRoundRect(dst, plateRect, radius, color.RGBA{182, 158, 110, 255}) // warm gold frame
 	white := plateRect.Inset(frame)
 	fillRoundRect(dst, white, maxi(2, radius-frame), color.RGBA{255, 255, 255, 255})
