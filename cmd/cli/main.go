@@ -49,7 +49,7 @@ func run(in, out string) error {
 		return fmt.Errorf("parse: %w", err)
 	}
 
-	findings := rules.DefaultEngine().Run(book)
+	findings := rules.DefaultEngineFor(rules.DetectLang(book)).Run(book)
 	reportFindings(findings)
 
 	w, err := os.Create(out)

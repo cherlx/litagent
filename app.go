@@ -97,6 +97,9 @@ type LoadResult struct {
 	// guard reverted (DESIGN §4.5).
 	GuardRejected int `json:"guardRejected"`
 
+	// Profile is the detected typography language profile: "ru", "en" or "universal".
+	Profile string `json:"profile"`
+
 	// Warnings lists model-level defects that would hurt the built EPUB.
 	Warnings []string `json:"warnings"`
 }
@@ -187,8 +190,9 @@ func (a *App) loadPath(path string) (*LoadResult, error) {
 	a.useGenCover = false
 	a.metaEdit = nil
 	a.mu.Unlock()
-	// Default: apply every rule; the UI can switch any of them off.
-	return a.run(rules.DefaultApplyIDs())
+	// Default: apply every rule of the detected language profile; the UI can
+	// switch any of them off.
+	return a.runWithDefaults()
 }
 
 // Reload re-parses the open file and applies only the enabled rules. This is how
@@ -392,6 +396,14 @@ func (a *App) PreviewPage(page int) (*PreviewPageView, error) {
 // --- internals -------------------------------------------------------------
 
 func (a *App) run(enabled []string) (*LoadResult, error) {
+	return a.runInternal(enabled, false)
+}
+
+func (a *App) runWithDefaults() (*LoadResult, error) {
+	return a.runInternal(nil, true)
+}
+
+func (a *App) runInternal(enabled []string, defaults bool) (*LoadResult, error) {
 	a.mu.Lock()
 	path := a.path
 	a.mu.Unlock()
@@ -425,11 +437,15 @@ func (a *App) run(enabled []string) (*LoadResult, error) {
 	// so a warning must not disappear because a rule removed the element.
 	warnings := lintMessages(book)
 
+	profile := rules.DetectLang(book)
+	if defaults {
+		enabled = rules.DefaultApplyIDsFor(profile)
+	}
 	enabledSet := make(map[string]bool, len(enabled))
 	for _, id := range enabled {
 		enabledSet[id] = true
 	}
-	eng := rules.NewEngineFor(func(id string) bool { return enabledSet[id] })
+	eng := rules.NewEngineForLang(profile, func(id string) bool { return enabledSet[id] })
 	findings := eng.Run(book)
 
 	a.mu.Lock()
@@ -437,7 +453,7 @@ func (a *App) run(enabled []string) (*LoadResult, error) {
 	a.previewPages, a.previewTOC = buildPreviewPages(book)
 	a.mu.Unlock()
 
-	return buildResult(path, book, findings, enabledSet, eng.GuardRejected(), warnings), nil
+	return buildResult(path, book, profile, findings, enabledSet, eng.GuardRejected(), warnings), nil
 }
 
 // lintMessages converts model issues into the strings shown in the UI.
@@ -454,14 +470,14 @@ func lintMessages(book *model.Book) []string {
 	return out
 }
 
-func buildResult(path string, book *model.Book, findings []rules.Finding, enabled map[string]bool, guardRejected int, warnings []string) *LoadResult {
+func buildResult(path string, book *model.Book, profile string, findings []rules.Finding, enabled map[string]bool, guardRejected int, warnings []string) *LoadResult {
 	counts := make(map[string]int)
 	for _, f := range findings {
 		counts[f.RuleID]++
 	}
 
 	stats := make([]RuleStat, 0)
-	for _, m := range rules.Catalog() {
+	for _, m := range rules.CatalogFor(profile) {
 		stats = append(stats, RuleStat{
 			ID:       m.ID,
 			Name:     m.Name,
@@ -500,6 +516,7 @@ func buildResult(path string, book *model.Book, findings []rules.Finding, enable
 		Total:         len(findings),
 		Truncated:     len(findings) > len(views),
 		GuardRejected: guardRejected,
+		Profile:       profile,
 		Warnings:      warnings,
 	}
 }

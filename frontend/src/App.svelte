@@ -484,7 +484,8 @@
   <div class="empty">
     <p>
       Откройте файл <b>.fb2</b> или <b>.epub</b>, чтобы проверить и исправить типографику,<br />
-      а затем собрать чистый EPUB 3.3 для любой читалки.
+      а затем собрать чистый EPUB 3.3 для любой читалки.<br />
+      Язык (русский или английский) определяется автоматически.
     </p>
   </div>
 {:else}
@@ -492,6 +493,7 @@
     <div><span class="k">Книга</span> {result.meta.title || "—"}</div>
     <div><span class="k">Автор</span> {result.meta.author || "—"}</div>
     <div><span class="k">Язык</span> {result.meta.lang || "—"}</div>
+    <div title="Профиль правил типографики, выбранный по языку книги"><span class="k">Профиль</span> {result.profile || "—"}</div>
     <div><span class="k">Глав</span> {result.meta.sections}</div>
     <div><span class="k">Обложка</span> {result.meta.hasCover ? "да" : "нет"}</div>
     <div><span class="k">Правок</span> {result.total}</div>

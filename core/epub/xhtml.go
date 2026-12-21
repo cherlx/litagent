@@ -174,9 +174,6 @@ func (r *renderer) renderBlock(b model.Block) {
 		if frag != "" {
 			r.w.WriteString(` id="` + frag + `"`)
 		}
-		if n.Style != "" {
-			r.w.WriteString(` class="st-` + escAttr(n.Style) + `"`)
-		}
 		r.w.WriteString(">")
 		r.renderInlines(n.Inlines)
 		r.w.WriteString("</p>\n")
@@ -280,6 +277,11 @@ func (r *renderer) renderInlines(in []model.Inline) {
 		case *model.Text:
 			r.w.WriteString(escText(n.Value))
 		case *model.Styled:
+			if n.Kind == model.StyleNamed {
+				// Source-only named styles have no CSS in the output: keep the text.
+				r.renderInlines(n.Children)
+				continue
+			}
 			open, close := styleTags(n)
 			r.w.WriteString(open)
 			r.renderInlines(n.Children)
@@ -320,7 +322,7 @@ func styleTags(s *model.Styled) (string, string) {
 	case model.StyleCode:
 		return "<code>", "</code>"
 	case model.StyleNamed:
-		return `<span class="st-` + escAttr(s.Name) + `">`, "</span>"
+		return "", ""
 	default:
 		return "<span>", "</span>"
 	}

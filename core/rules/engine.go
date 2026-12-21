@@ -66,10 +66,12 @@ type containerRule struct {
 	apply              func(inlines []model.Inline) []Finding
 }
 
-// step is one pipeline stage; exactly one of text/cont is set.
+// step is one pipeline stage; exactly one of text/cont is set. lang selects
+// the language profile the step belongs to: "" means common to every profile.
 type step struct {
 	id, name, category string
 	level              Confidence
+	lang               string
 	text               *textRule
 	cont               *containerRule
 }
@@ -82,6 +84,16 @@ func tstep(t textRule) step {
 func cstep(c containerRule) step {
 	r := c
 	return step{id: r.id, name: r.name, category: r.category, level: r.level, cont: &r}
+}
+
+// inLang restricts a pipeline step to one language profile.
+func inLang(lang string, st step) step {
+	st.lang = lang
+	return st
+}
+
+func (st *step) allowed(lang string) bool {
+	return st.lang == "" || st.lang == lang
 }
 
 // --- rule constructors -----------------------------------------------------
@@ -126,6 +138,7 @@ func group(n int) func([]string) string {
 // form and no finding is reported for it.
 type Engine struct {
 	apply func(id string) bool
+	lang  string
 
 	guardRejected int
 }
@@ -155,8 +168,8 @@ func (e *Engine) processInlines(inlines []model.Inline, secID string, all *[]Fin
 
 	for i := range pipeline {
 		st := &pipeline[i]
-		if !e.apply(st.id) {
-			continue // rule switched off → leave the text as in the source
+		if !st.allowed(e.lang) || !e.apply(st.id) {
+			continue // rule switched off or belongs to another language profile
 		}
 		switch {
 		case st.text != nil:
@@ -222,7 +235,7 @@ func (e *Engine) applyTextRules(s string) (string, []Finding) {
 	var fs []Finding
 	for i := range pipeline {
 		st := &pipeline[i]
-		if st.text == nil || !e.apply(st.id) {
+		if st.text == nil || !st.allowed(e.lang) || !e.apply(st.id) {
 			continue
 		}
 		ns, rf := st.text.transform(s)

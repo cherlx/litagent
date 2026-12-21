@@ -60,7 +60,7 @@ func (a *App) fixEPUB(path, out string) (*FixEPUBResult, error) {
 	if err != nil {
 		return nil, err // includes epub.ErrDRMProtected
 	}
-	rules.DefaultEngine().Run(book)
+	rules.DefaultEngineFor(rules.DetectLang(book)).Run(book)
 	warnings := lintMessages(book)
 
 	var buf bytes.Buffer

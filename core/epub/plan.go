@@ -107,9 +107,15 @@ func (b *builder) buildPlan() *plan {
 		noteBack:    map[string]backRef{},
 	}
 
-	// Images first: render passes need the binary id -> path mapping.
+	// Images first: render passes need the binary id -> path mapping. Only real
+	// images that the book references (or the cover) are written to the output;
+	// source-only assets such as CSS backgrounds or fonts are dropped.
+	usedImages := collectUsedImages(b.book)
 	usedNames := map[string]bool{}
 	for _, bin := range b.book.Binaries {
+		if !isImageBinary(bin) || !usedImages[bin.ID] {
+			continue
+		}
 		pl.imgMap[bin.ID] = "images/" + b.imageFileName(bin, usedNames)
 	}
 	if href := b.book.Meta.CoverHref; href != "" {
@@ -483,6 +489,127 @@ func inlinesSize(in []model.Inline) int {
 		}
 	}
 	return n
+}
+
+// collectUsedImages returns the binary ids the builder actually renders: the
+// cover, section images and every block or inline image in rendered content.
+func collectUsedImages(b *model.Book) map[string]bool {
+	used := map[string]bool{}
+	if b.Meta.CoverHref != "" {
+		used[b.Meta.CoverHref] = true
+	}
+	addImage := func(img *model.Image) {
+		if img != nil && img.Href != "" {
+			used[img.Href] = true
+		}
+	}
+	var walkInlines func([]model.Inline)
+	walkInlines = func(xs []model.Inline) {
+		for _, x := range xs {
+			switch n := x.(type) {
+			case *model.InlineImage:
+				if n.Href != "" {
+					used[n.Href] = true
+				}
+			case *model.Styled:
+				walkInlines(n.Children)
+			case *model.Link:
+				walkInlines(n.Children)
+			}
+		}
+	}
+	var walkBlocks func([]model.Block)
+	walkBlocks = func(bs []model.Block) {
+		for _, b := range bs {
+			switch n := b.(type) {
+			case *model.Paragraph:
+				walkInlines(n.Inlines)
+			case *model.Subtitle:
+				walkInlines(n.Inlines)
+			case *model.TextAuthor:
+				walkInlines(n.Inlines)
+			case *model.Cite:
+				walkBlocks(n.Content)
+				walkInlines(n.TextAuthor)
+			case *model.Epigraph:
+				walkBlocks(n.Content)
+				walkInlines(n.TextAuthor)
+			case *model.Annotation:
+				walkBlocks(n.Content)
+			case *model.Poem:
+				walkBlocks(n.Title)
+				walkBlocks(n.Epigraph)
+				for _, st := range n.Stanzas {
+					walkBlocks(st.Title)
+					walkInlines(st.Subtitle)
+					for _, v := range st.Verses {
+						walkInlines(v)
+					}
+				}
+				walkInlines(n.TextAuthor)
+			case *model.Table:
+				for _, row := range n.Rows {
+					for _, c := range row.Cells {
+						walkInlines(c.Inlines)
+					}
+				}
+			case *model.Image:
+				addImage(n)
+			}
+		}
+	}
+	walkTitle := func(blocks []model.Block) {
+		// renderHeading / blocksInline only render Paragraph inlines from a title.
+		for _, b := range blocks {
+			if p, ok := b.(*model.Paragraph); ok {
+				walkInlines(p.Inlines)
+			}
+		}
+	}
+	var walkSection func(*model.Section)
+	walkSection = func(s *model.Section) {
+		walkTitle(s.Title)
+		for _, ep := range s.Epigraphs {
+			walkBlocks(ep)
+		}
+		walkBlocks(s.Annotation)
+		addImage(s.Image)
+		walkBlocks(s.Content)
+		for _, c := range s.Children {
+			walkSection(c)
+		}
+	}
+	for _, body := range b.Bodies {
+		walkTitle(body.Title)
+		walkBlocks(body.Epigraph)
+		for _, s := range body.Sections {
+			walkSection(s)
+		}
+	}
+	if b.Notes != nil {
+		for _, s := range b.Notes.Sections {
+			walkTitle(s.Title)
+			walkBlocks(s.Content)
+		}
+	}
+	return used
+}
+
+// isImageBinary reports whether a binary is an image resource, not a font,
+// audio file or other non-rendered asset from the source container.
+func isImageBinary(bin model.Binary) bool {
+	mt := strings.ToLower(strings.TrimSpace(bin.ContentType))
+	if strings.HasPrefix(mt, "image/") {
+		return true
+	}
+	if mt != "" {
+		return false
+	}
+	switch strings.ToLower(path.Ext(bin.ID)) {
+	case ".jpg", ".jpeg", ".png", ".gif", ".svg", ".webp":
+		return true
+	}
+	return false
 }
 
 // --- shared helpers -------------------------------------------------------

@@ -137,6 +137,56 @@ func TestPreviewHTML(t *testing.T) {
 	}
 }
 
+func TestRunWithDefaultsUsesDetectedLanguageProfile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "en.fb2")
+	const src = `<?xml version="1.0" encoding="utf-8"?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">
+<description><title-info><book-title>English Book</book-title></title-info></description>
+<body><section><title><p>Chapter</p></title><p>It is true that Mr. Smith said, "Hello" and "wait" - then left with the others, and it was for the best...</p></section></body>
+</FictionBook>`
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a := NewApp()
+	a.path = path
+	res, err := a.runWithDefaults()
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if res.Profile != rules.LangEN {
+		t.Fatalf("profile = %q, want en", res.Profile)
+	}
+	if res.Meta.Lang != rules.LangEN {
+		t.Errorf("detected meta lang = %q, want en", res.Meta.Lang)
+	}
+	enabled := map[string]bool{}
+	for _, r := range res.Rules {
+		enabled[r.ID] = r.Enabled
+	}
+	if !enabled["quotes-en"] || !enabled["nbsp-honorific-en"] {
+		t.Errorf("English rules not enabled: %+v", res.Rules)
+	}
+	if enabled["quotes"] || enabled["nbsp-prep"] || enabled["dehyph"] {
+		t.Errorf("Russian rules leaked into English profile: %+v", res.Rules)
+	}
+	if res.Total == 0 {
+		t.Error("expected English corrections")
+	}
+	a.mu.Lock()
+	book := a.book
+	a.mu.Unlock()
+	p := book.Bodies[0].Sections[0].Content[0].(*model.Paragraph)
+	got := p.Inlines[0].(*model.Text).Value
+	for _, want := range []string{`“Hello”`, `“wait”`, "Mr.\u00a0Smith", "wait” — then left with the others, and it was for the best…"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("corrected text %q missing %q", got, want)
+		}
+	}
+	if strings.Contains(got, "«") {
+		t.Errorf("English text got Russian quotes: %q", got)
+	}
+}
+
 func TestSelfCheckPassesOnBuiltBook(t *testing.T) {
 	a := NewApp()
 	a.path = sampleFB2

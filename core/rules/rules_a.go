@@ -37,12 +37,35 @@ var ruleSpBeforePunct = reRule(
 	`[ \x{00A0}]+([,.;:!?…)»\]“])`, group(1),
 )
 
+// English closing quotes are ” and ’, while “ is an opening quote and must not
+// have the space before it removed.
+var ruleSpBeforePunctEn = reRule(
+	"sp-before-punct", "Пробел перед знаком препинания", "spacing", ConfA,
+	`[ \x{00A0}]+([,.;:!?…)»\]”’])`, group(1),
+)
+
+// Universal variant: only unambiguous closing punctuation, no quote glyphs.
+var ruleSpBeforePunctUniversal = reRule(
+	"sp-before-punct", "Пробел перед знаком препинания", "spacing", ConfA,
+	`[ \x{00A0}]+([,.;:!?…)\]])`, group(1),
+)
+
 // sp-bracket: a space right after an opening bracket/quote ( «( текст» → «(текст»).
 // The closing side ( ) » ] “ ) is covered by sp-before-punct. Opening quotes in
 // this codebase are « and „ ; “ is a nested *closing* quote (see quotes.go).
 var ruleSpBracket = reRule(
 	"sp-bracket", "Пробелы внутри скобок и кавычек", "spacing", ConfA,
 	`([(\[«„])[ \x{00A0}]+`, group(1),
+)
+
+var ruleSpBracketEn = reRule(
+	"sp-bracket", "Пробелы внутри скобок и кавычек", "spacing", ConfA,
+	`([(\[“‘])[ \x{00A0}]+`, group(1),
+)
+
+var ruleSpBracketUniversal = reRule(
+	"sp-bracket", "Пробелы внутри скобок и кавычек", "spacing", ConfA,
+	`([(\[])[ \x{00A0}]+`, group(1),
 )
 
 var ruleSpAfterPunct = reRule(

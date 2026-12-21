@@ -93,6 +93,7 @@ export namespace main {
 	    total: number;
 	    truncated: boolean;
 	    guardRejected: number;
+	    profile: string;
 	    warnings: string[];
 	
 	    static createFrom(source: any = {}) {
@@ -109,6 +110,7 @@ export namespace main {
 	        this.total = source["total"];
 	        this.truncated = source["truncated"];
 	        this.guardRejected = source["guardRejected"];
+	        this.profile = source["profile"];
 	        this.warnings = source["warnings"];
 	    }
 	
