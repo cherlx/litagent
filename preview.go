@@ -25,8 +25,8 @@ type previewTOCEntry struct {
 // followed by one page per top-level section, each recursively followed by its
 // children's pages. A page holds its section's own content in full; nested
 // sections are separate pages, never inlined into an ancestor. Footnotes
-// (book.Notes) are not paginated here — EPUB export keeps them in a separate
-// notes.xhtml, and preview stays scoped to the narrative body.
+// (book.Notes) are not paginated here — EPUB export embeds them in the citing
+// chapter, and preview stays scoped to the narrative body.
 func buildPreviewPages(book *model.Book) ([]previewPage, []previewTOCEntry) {
 	var pages []previewPage
 	var toc []previewTOCEntry

@@ -32,6 +32,7 @@ type doc struct {
 	title string
 	kind  docKind
 	secs  []*model.Section // sections that begin in this file
+	notes []*model.Section // footnotes embedded at the end of this document
 }
 
 // ref locates an anchor target within the EPUB.
@@ -63,13 +64,22 @@ type plan struct {
 	usedFrag map[string]bool // anchor ids already handed out (uniqueness)
 
 	noterefFrag map[*model.Link]string // noteref -> "noteref-N" anchor id
-	noteBack    map[string]backRef     // note anchor -> link back to the reference
+	noterefHref map[*model.Link]string // noteref -> local "#frag" href
+	notesByID   map[string]*model.Section
+	referenced  map[*model.Section]bool // notes embedded in at least one document
+	noteBack    map[noteKey]backRef     // embedded note copy -> link back to its noteref
 }
 
 // backRef is where a footnote's return link points.
 type backRef struct {
 	file string
 	id   string
+}
+
+// noteKey identifies one embedded copy of a footnote inside a document.
+type noteKey struct {
+	file string
+	frag string
 }
 
 // uniqueFrag returns base if unused, otherwise base-2, base-3, … so every anchor
@@ -104,7 +114,10 @@ func (b *builder) buildPlan() *plan {
 		paraFrag:    map[*model.Paragraph]string{},
 		usedFrag:    map[string]bool{},
 		noterefFrag: map[*model.Link]string{},
-		noteBack:    map[string]backRef{},
+		noterefHref: map[*model.Link]string{},
+		notesByID:   map[string]*model.Section{},
+		referenced:  map[*model.Section]bool{},
+		noteBack:    map[noteKey]backRef{},
 	}
 
 	// Images first: render passes need the binary id -> path mapping. Only real
@@ -157,29 +170,50 @@ func (b *builder) buildPlan() *plan {
 		}
 	}
 
-	// Notes document with popup-footnote targets.
-	if b.book.Notes != nil && len(b.book.Notes.Sections) > 0 {
-		f := notesFile
-		pl.docs = append(pl.docs, &doc{file: f, id: "notes", title: "Примечания", kind: kindNotes, secs: b.book.Notes.Sections})
+	// Assign note anchors up front: notes cited from a chapter are embedded in
+	// that chapter's XHTML (Kindle only shows popup footnotes when the aside is
+	// in the same file as the noteref); notes nobody cites stay in notes.xhtml.
+	if b.book.Notes != nil {
 		for i, n := range b.book.Notes.Sections {
 			frag := safeID(n.ID)
 			if frag == "" {
 				frag = fmt.Sprintf("note_%d", i+1)
 			}
-			frag = pl.uniqueFrag(frag)
-			pl.fragOf[n] = frag
+			pl.fragOf[n] = pl.uniqueFrag(frag)
 			if n.ID != "" {
-				pl.idMap[n.ID] = ref{file: f, frag: frag}
+				if _, dup := pl.notesByID[n.ID]; !dup {
+					pl.notesByID[n.ID] = n
+				}
 			}
 		}
 	}
 
 	pl.assignNoterefs()
+
+	// Orphan notes (no noteref points at them) remain in a separate notes.xhtml.
+	if b.book.Notes != nil {
+		var orphans []*model.Section
+		for _, n := range b.book.Notes.Sections {
+			if !pl.referenced[n] {
+				orphans = append(orphans, n)
+			}
+		}
+		if len(orphans) > 0 {
+			f := notesFile
+			pl.docs = append(pl.docs, &doc{file: f, id: "notes", title: "Примечания", kind: kindNotes, secs: orphans})
+			for _, n := range orphans {
+				if n.ID != "" {
+					pl.idMap[n.ID] = ref{file: f, frag: pl.fragOf[n]}
+				}
+			}
+		}
+	}
 	return pl
 }
 
-// assignNoterefs numbers footnote references in document order and records a
-// return link for every note that is actually referenced.
+// assignNoterefs numbers footnote references in document order, embeds each
+// referenced note in the document that cites it and records a local return
+// link for every embedded copy.
 func (pl *plan) assignNoterefs() {
 	seq := 0
 	for _, d := range pl.docs {
@@ -187,26 +221,52 @@ func (pl *plan) assignNoterefs() {
 			continue
 		}
 		for _, sec := range d.secs {
-			walkSectionLinks(sec, func(l *model.Link) {
+			pl.walkDocSectionLinks(sec, d.file, func(l *model.Link) {
 				if !l.Note || !strings.HasPrefix(l.Href, "#") {
 					return
 				}
-				target, ok := pl.idMap[l.Href[1:]]
-				if !ok || target.file != notesFile {
+				target := pl.notesByID[l.Href[1:]]
+				if target == nil {
 					return
 				}
 				seq++
 				id := fmt.Sprintf("noteref-%d", seq)
 				pl.noterefFrag[l] = id
-				if _, seen := pl.noteBack[target.frag]; !seen {
-					pl.noteBack[target.frag] = backRef{file: d.file, id: id}
+				frag := pl.fragOf[target]
+				pl.noterefHref[l] = "#" + frag
+				if !docHasNote(d, target) {
+					d.notes = append(d.notes, target)
+				}
+				key := noteKey{file: d.file, frag: frag}
+				if _, seen := pl.noteBack[key]; !seen {
+					pl.noteBack[key] = backRef{file: d.file, id: id}
+				}
+				pl.referenced[target] = true
+				if target.ID != "" {
+					if _, ok := pl.idMap[target.ID]; !ok {
+						pl.idMap[target.ID] = ref{file: d.file, frag: frag}
+					}
 				}
 			})
 		}
 	}
 }
 
-func walkSectionLinks(sec *model.Section, fn func(*model.Link)) {
+func docHasNote(d *doc, target *model.Section) bool {
+	for _, n := range d.notes {
+		if n == target {
+			return true
+		}
+	}
+	return false
+}
+
+// walkDocSectionLinks visits links in the part of sec's subtree rendered in
+// file; children pushed to another file are visited under their own document.
+func (pl *plan) walkDocSectionLinks(sec *model.Section, file string, fn func(*model.Link)) {
+	if pl.fileOf[sec] != file {
+		return
+	}
 	walkBlockLinks(sec.Title, fn)
 	for _, ep := range sec.Epigraphs {
 		walkBlockLinks(ep, fn)
@@ -214,7 +274,7 @@ func walkSectionLinks(sec *model.Section, fn func(*model.Link)) {
 	walkBlockLinks(sec.Annotation, fn)
 	walkBlockLinks(sec.Content, fn)
 	for _, child := range sec.Children {
-		walkSectionLinks(child, fn)
+		pl.walkDocSectionLinks(child, file, fn)
 	}
 }
 

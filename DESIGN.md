@@ -119,7 +119,8 @@ FB2 часто в **windows-1251**. Алгоритм:
   крупные XHTML-файлы медленно открываются в читалках.
 - Титул книги (body `<title>`/`<epigraph>`) → отдельный фронт-маттер файл.
 - Обложка → отдельный `cover.xhtml` (`epub:type="cover"`).
-- Сноски → отдельный `notes.xhtml`.
+- Сноски → в тот же XHTML-файл главы, что и `noteref` (нужно для всплывающих
+  сносок Kindle); сноски без ссылок → отдельный `notes.xhtml`.
 
 ### 3.3 Маппинг узлов в XHTML
 | FB2 | XHTML | Класс/семантика |
@@ -154,9 +155,14 @@ FB2 часто в **windows-1251**. Алгоритм:
   предупреждать, что в исходнике не хватало данных.
 
 ### 3.5 Сноски и структурная семантика
-- Ссылка в тексте: `<a epub:type="noteref" id="noteref-1" href="notes.xhtml#note_1">[1]</a>`.
-- Цель в notes.xhtml: `<aside epub:type="footnote" id="note_1">…</aside>` с обратной
-  ссылкой `<p class="backlink"><a href="chap_0001.xhtml#noteref-1">↩</a></p>`.
+- Ссылка в тексте: `<a epub:type="noteref" id="noteref-1" href="#note_1">[1]</a>`.
+- Цель — в конце `<body>` того же XHTML-файла, что и ссылка:
+  `<aside epub:type="footnote" id="note_1">…</aside>` с локальной обратной
+  ссылкой `<p class="backlink"><a href="#noteref-1">↩</a></p>`.
+  Это обязательное условие всплывающих сносок в Kindle: цель в другом файле
+  читалка открывает как обычный переход в конец книги.
+- Сноска, на которую ссылаются несколько глав, встраивается в каждую из них;
+  сноски без ссылок остаются в `notes.xhtml`.
 - Главы помечаются `epub:type="chapter"`, обложка — `cover`, основной текст — `bodymatter`.
 - Битые ссылки (noteref без цели, backlink без цели) → lint-предупреждение (§3.11).
 
@@ -168,7 +174,7 @@ FB2 часто в **windows-1251**. Алгоритм:
   ISBN — отдельный `dc:identifier>urn:isbn:` + `identifier-type` (onix 15), переводчик role=trl.
 - Серия: EPUB3 `belongs-to-collection` + `<meta name="calibre:series">` (совместимость).
 - Обязательное EPUB3 `dcterms:modified`.
-- `spine page-progression-direction="ltr"`: cover → titlepage → главы… → notes.
+- `spine page-progression-direction="ltr"`: cover → titlepage → главы… → notes (если есть).
 - `manifest` со свойствами (`nav`, `cover-image`); порядок ресурсов детерминирован.
 - `guide` не пишется — его роль в EPUB 3 выполняет `landmarks` в nav.
 
@@ -223,8 +229,8 @@ OEBPS/nav.xhtml
 OEBPS/toc.ncx
 OEBPS/style.css
 OEBPS/cover.xhtml
-OEBPS/text/chap_0001.xhtml …
-OEBPS/notes.xhtml
+OEBPS/text/chap_0001.xhtml … (встроенные aside-сноски в конце файла)
+OEBPS/text/notes.xhtml (только сноски без ссылок, если такие есть)
 OEBPS/images/…
 ```
 
@@ -263,9 +269,15 @@ OEBPS/images/…
   `span.st-…` → именованный стиль, `img` → `Image`/`InlineImage`.
 - **Блоки:** epigraph/cite (`blockquote`), poem/stanza, table, empty-line, subtitle,
   text-author, image. Пробелы на границах инлайн-тегов сохраняются.
-- **Сноски:** `aside[epub:type="footnote"]` → `book.Notes`; ссылки вида
-  `file.xhtml#frag` нормализуются в `#frag`, билдер переразрешает их при сборке;
-  служебные `<a class="backlink">` игнорируются.
+- **Сноски:** `aside[epub:type="footnote"]` → `book.Notes` (копии одного id из
+  разных глав дедуплицируются); ссылки вида `file.xhtml#frag` нормализуются в
+  `#frag`, билдер переразрешает их при сборке; служебные `<a class="backlink">`
+  игнорируются.
+- **Разметка страниц:** маркеры `epub:type="pagebreak"`, `role="doc-pagebreak"` и
+  классы `pagebreak`/`page-break` (и их номера/подписи) отбрасываются при импорте;
+  `page-list`, `page-map`, `pageList` в выход не переносятся — навигация только
+  по оглавлению (`toc` + `landmarks`), а позиция чтения остаётся на усмотрение
+  читалки (location).
 - **Ресурсы:** все `image/*` из manifest (не только обложка); обложка по
   `guide[type="cover"]` / `meta name="cover"` / `properties="cover-image"` не дублируется в body.
 - **Метаданные:** title, creators/contributors + role, language, publisher, date,

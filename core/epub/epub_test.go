@@ -366,7 +366,6 @@ func TestBuildContainsRequiredFiles(t *testing.T) {
 		"OEBPS/text/cover.xhtml",
 		"OEBPS/text/chap_0001.xhtml",
 		"OEBPS/text/chap_0002.xhtml",
-		"OEBPS/text/notes.xhtml",
 		"OEBPS/images/cover.jpg",
 	} {
 		if _, ok := files[name]; !ok {
@@ -402,12 +401,20 @@ func TestBuildPopupFootnotes(t *testing.T) {
 	if !strings.Contains(chap, `epub:type="noteref"`) {
 		t.Error("chapter missing noteref")
 	}
-	if !strings.Contains(chap, `href="notes.xhtml#note1"`) {
-		t.Errorf("noteref href not resolved to notes.xhtml#note1:\n%s", chap)
+	if !strings.Contains(chap, `href="#note1"`) {
+		t.Errorf("noteref href is not local to the chapter:\n%s", chap)
 	}
-	notes := files["OEBPS/text/notes.xhtml"]
-	if !strings.Contains(notes, `epub:type="footnote"`) || !strings.Contains(notes, `id="note1"`) {
-		t.Errorf("notes missing footnote aside:\n%s", notes)
+	if strings.Contains(chap, "notes.xhtml") {
+		t.Errorf("noteref still points at notes.xhtml:\n%s", chap)
+	}
+	if !strings.Contains(chap, `<aside epub:type="footnote" id="note1" class="note">`) {
+		t.Errorf("chapter missing embedded footnote aside:\n%s", chap)
+	}
+	if !strings.Contains(chap, `class="backlink"><a href="#noteref-1"`) {
+		t.Errorf("backlink is not local to the chapter:\n%s", chap)
+	}
+	if _, ok := files["OEBPS/text/notes.xhtml"]; ok {
+		t.Error("referenced footnote duplicated into notes.xhtml")
 	}
 }
 

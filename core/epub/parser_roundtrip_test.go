@@ -336,8 +336,9 @@ func TestParseRoundTrip(t *testing.T) {
 		t.Errorf("nav has placeholder titles:\n%s", nav)
 	}
 
-	// Footnotes and images survive the second pass.
-	var chap, notes string
+	// Footnotes and images survive the second pass. The footnote stays in the
+	// chapter that cites it (local href) so Kindle can show it as a popup.
+	var chap string
 	for name, content := range files {
 		switch {
 		case strings.HasPrefix(name, "OEBPS/text/chap_"):
@@ -346,26 +347,26 @@ func TestParseRoundTrip(t *testing.T) {
 				t.Errorf("cover page duplicated into %s", name)
 			}
 		case name == "OEBPS/text/notes.xhtml":
-			notes = content
+			t.Errorf("referenced footnote duplicated into notes.xhtml:\n%s", content)
 		}
 	}
-	if !strings.Contains(chap, `epub:type="noteref"`) || !strings.Contains(chap, "#n1") {
-		t.Errorf("noteref lost:\n%s", chap)
+	if !strings.Contains(chap, `epub:type="noteref"`) || !strings.Contains(chap, `href="#n1"`) {
+		t.Errorf("local noteref lost:\n%s", chap)
 	}
-	if strings.Contains(chap, "Сноска.") {
-		t.Errorf("footnote text leaked into the body:\n%s", chap)
+	if !strings.Contains(chap, `<aside epub:type="footnote" id="n1" class="note">`) || !strings.Contains(chap, "Сноска.") {
+		t.Errorf("footnote aside lost from chapter:\n%s", chap)
 	}
-	if !strings.Contains(notes, `epub:type="footnote"`) || !strings.Contains(notes, `id="n1"`) {
-		t.Errorf("footnote aside lost:\n%s", notes)
+	if n := strings.Count(chap, `<aside epub:type="footnote"`); n != 1 {
+		t.Errorf("footnote aside count = %d, want 1 (must not accumulate):\n%s", n, chap)
 	}
 	if !strings.Contains(chap, `id="noteref-1"`) {
 		t.Errorf("noteref anchor missing:\n%s", chap)
 	}
-	if n := strings.Count(notes, `class="backlink"`); n != 1 {
-		t.Errorf("backlink count = %d, want 1 (must not accumulate):\n%s", n, notes)
+	if n := strings.Count(chap, `class="backlink"`); n != 1 {
+		t.Errorf("backlink count = %d, want 1 (must not accumulate):\n%s", n, chap)
 	}
-	if !strings.Contains(notes, `#noteref-1`) {
-		t.Errorf("backlink does not point at the reference:\n%s", notes)
+	if !strings.Contains(chap, `class="backlink"><a href="#noteref-1"`) {
+		t.Errorf("backlink does not point at the reference:\n%s", chap)
 	}
 	if !strings.Contains(chap, `слово <em>курсив</em>`) {
 		t.Errorf("inline emphasis or space around it lost:\n%s", chap)

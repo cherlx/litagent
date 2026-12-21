@@ -27,6 +27,9 @@ func (b *builder) renderDoc(pl *plan, d *doc) string {
 		for _, sec := range d.secs {
 			r.renderSection(sec)
 		}
+		for _, n := range d.notes {
+			r.renderEmbeddedNote(d.file, n)
+		}
 	}
 
 	w.WriteString("</body>\n</html>\n")
@@ -48,23 +51,39 @@ func (r *renderer) renderCover() {
 
 func (r *renderer) renderNotes(secs []*model.Section) {
 	for _, n := range secs {
-		frag := r.pl.fragOf[n]
-		if frag == "" {
-			frag = safeID(n.ID)
-		}
-		r.w.WriteString(`<aside epub:type="footnote" id="` + frag + `" class="note">` + "\n")
-		if len(n.Title) > 0 {
-			r.w.WriteString(`<p class="note-title">`)
-			r.renderInlines(blocksInline(n.Title))
-			r.w.WriteString("</p>\n")
-		}
-		r.renderBlocks(n.Content)
-		if back, ok := r.pl.noteBack[frag]; ok {
-			href := relHref(r.file, back.file, back.id)
-			r.w.WriteString(`<p class="backlink"><a href="` + escAttr(href) + `">↩</a></p>` + "\n")
-		}
-		r.w.WriteString("</aside>\n")
+		r.renderNote(n, nil)
 	}
+}
+
+func (r *renderer) renderEmbeddedNote(file string, n *model.Section) {
+	frag := r.pl.fragOf[n]
+	var back *backRef
+	if b, ok := r.pl.noteBack[noteKey{file: file, frag: frag}]; ok {
+		back = &b
+	}
+	r.renderNote(n, back)
+}
+
+func (r *renderer) renderNote(n *model.Section, back *backRef) {
+	frag := r.pl.fragOf[n]
+	if frag == "" {
+		frag = safeID(n.ID)
+	}
+	r.w.WriteString(`<aside epub:type="footnote" id="` + frag + `" class="note">` + "\n")
+	if len(n.Title) > 0 {
+		r.w.WriteString(`<p class="note-title">`)
+		r.renderInlines(blocksInline(n.Title))
+		r.w.WriteString("</p>\n")
+	}
+	r.renderBlocks(n.Content)
+	if back != nil {
+		href := "#" + back.id
+		if back.file != r.file {
+			href = relHref(r.file, back.file, back.id)
+		}
+		r.w.WriteString(`<p class="backlink"><a href="` + escAttr(href) + `">↩</a></p>` + "\n")
+	}
+	r.w.WriteString("</aside>\n")
 }
 
 func (r *renderer) renderSection(sec *model.Section) {
@@ -288,6 +307,9 @@ func (r *renderer) renderInlines(in []model.Inline) {
 			r.w.WriteString(close)
 		case *model.Link:
 			href := r.resolveHref(n.Href)
+			if h, ok := r.pl.noterefHref[n]; ok {
+				href = h
+			}
 			r.w.WriteString(`<a href="` + escAttr(href) + `"`)
 			if n.Note {
 				r.w.WriteString(` epub:type="noteref"`)

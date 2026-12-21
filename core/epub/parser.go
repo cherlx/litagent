@@ -118,7 +118,7 @@ func Parse(r io.Reader) (*model.Book, error) {
 	// Parse spine (chapters in reading order)
 	body := model.Body{Name: "main"}
 	notes := &model.Body{Name: "notes"}
-	out := &parseOutput{noteIDs: map[string]bool{}}
+	out := &parseOutput{noteIDs: map[string]bool{}, seenNotes: map[string]bool{}}
 
 	for _, itemref := range opf.Spine.Items {
 		item := findManifestItem(opf, itemref.IDRef)
@@ -555,8 +555,9 @@ func loadImages(zr *zip.Reader, opf *OPF, opfDir string) *imageSet {
 
 // parseOutput collects cross-document information while the spine is parsed.
 type parseOutput struct {
-	links   []*model.Link
-	noteIDs map[string]bool
+	links     []*model.Link
+	noteIDs   map[string]bool
+	seenNotes map[string]bool
 }
 
 type docResult struct {
@@ -618,6 +619,10 @@ func (p *xhtmlParser) parseBody() {
 		}
 		switch t := tok.(type) {
 		case xml.StartElement:
+			if isPagebreak(t) {
+				p.skipElement(t)
+				continue
+			}
 			name := local(t)
 			switch {
 			case name == "section" && !p.notesDoc:
@@ -667,6 +672,10 @@ func (p *xhtmlParser) parseSectionInto(st *sectionState, stop string) {
 		}
 		switch t := tok.(type) {
 		case xml.StartElement:
+			if isPagebreak(t) {
+				p.skipElement(t)
+				continue
+			}
 			if local(t) == "section" && !st.note {
 				child := &model.Section{ID: attr(t, "id")}
 				p.parseSectionInto(&sectionState{sec: child}, "section")
@@ -697,6 +706,10 @@ func (p *xhtmlParser) addStrayText(t xml.CharData, st *sectionState) {
 
 // parseBlockElement consumes one element and appends the resulting block(s).
 func (p *xhtmlParser) parseBlockElement(e xml.StartElement, st *sectionState) {
+	if isPagebreak(e) {
+		p.skipElement(e)
+		return
+	}
 	name := local(e)
 
 	switch {
@@ -868,10 +881,14 @@ func (p *xhtmlParser) addNote(sec *model.Section) {
 	if emptySection(sec) {
 		return
 	}
-	p.doc.notes = append(p.doc.notes, sec)
 	if sec.ID != "" {
+		if p.out.seenNotes[sec.ID] {
+			return
+		}
+		p.out.seenNotes[sec.ID] = true
 		p.out.noteIDs[sec.ID] = true
 	}
+	p.doc.notes = append(p.doc.notes, sec)
 }
 
 func (p *xhtmlParser) parsePoem(e xml.StartElement) model.Block {
@@ -1042,6 +1059,10 @@ func (p *xhtmlParser) parseInlinesRaw(stop string) []model.Inline {
 				out = append(out, &model.Text{Value: s})
 			}
 		case xml.StartElement:
+			if isPagebreak(t) {
+				p.skipElement(t)
+				break
+			}
 			name := local(t)
 			switch name {
 			case "a":
@@ -1210,6 +1231,23 @@ func alignFromStyle(style string) string {
 		}
 	}
 	return ""
+}
+
+// isPagebreak reports whether e is a reading-system page marker (EPUB3
+// pagebreak / doc-pagebreak, or a legacy page-break class) that should be
+// dropped on import instead of leaking its page number into the text.
+func isPagebreak(e xml.StartElement) bool {
+	for _, tok := range strings.Fields(attr(e, "type")) {
+		if strings.EqualFold(tok, "pagebreak") {
+			return true
+		}
+	}
+	for _, tok := range strings.Fields(attr(e, "role")) {
+		if strings.EqualFold(tok, "doc-pagebreak") {
+			return true
+		}
+	}
+	return hasClass(e, "pagebreak") || hasClass(e, "page-break")
 }
 
 func isFootnoteAside(e xml.StartElement) bool {

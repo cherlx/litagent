@@ -166,7 +166,10 @@ func TestDirtyEPUBIsRebuiltClean(t *testing.T) {
 	if !strings.Contains(out["OEBPS/nav.xhtml"], "Chapter One") {
 		t.Errorf("navigation lost chapter title:\n%s", out["OEBPS/nav.xhtml"])
 	}
-	if !strings.Contains(out["OEBPS/text/notes.xhtml"], "Footnote text.") {
-		t.Errorf("footnote text lost:\n%s", out["OEBPS/text/notes.xhtml"])
+	if !strings.Contains(chap, `epub:type="footnote"`) || !strings.Contains(chap, "Footnote text.") {
+		t.Errorf("footnote not embedded in chapter:\n%s", chap)
+	}
+	if _, ok := out["OEBPS/text/notes.xhtml"]; ok {
+		t.Error("referenced footnote duplicated into notes.xhtml")
 	}
 }
