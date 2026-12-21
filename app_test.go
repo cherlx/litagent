@@ -195,7 +195,8 @@ func TestRunRecoversTitlesAndDropsPlainTOC(t *testing.T) {
 <body>
 <section><p>Table of Contents</p><p>Chapter 1</p><p>Chapter 2</p><p>Chapter 3</p></section>
 <section><p>1</p><p>It was a long and ordinary Tuesday in the office.</p></section>
-<section><p>Chapter 2</p><p>Another chapter body.</p></section>
+<section><p>2</p><p>Second chapter body.</p></section>
+<section><p>Chapter 3</p><p>Another chapter body.</p></section>
 </body></FictionBook>`
 	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
 		t.Fatal(err)
@@ -209,8 +210,8 @@ func TestRunRecoversTitlesAndDropsPlainTOC(t *testing.T) {
 	a.mu.Lock()
 	secs := a.book.Bodies[0].Sections
 	a.mu.Unlock()
-	if len(secs) != 2 {
-		t.Fatalf("sections = %d, want 2 (plain TOC dropped)", len(secs))
+	if len(secs) != 3 {
+		t.Fatalf("sections = %d, want 3 (plain TOC dropped)", len(secs))
 	}
 	got := []string{}
 	for _, s := range secs {
@@ -222,8 +223,8 @@ func TestRunRecoversTitlesAndDropsPlainTOC(t *testing.T) {
 		}
 		got = append(got, txt)
 	}
-	if got[0] != "1" || got[1] != "Chapter 2" {
-		t.Errorf("titles = %v, want [1 Chapter 2]", got)
+	if got[0] != "1" || got[1] != "2" || got[2] != "Chapter 3" {
+		t.Errorf("titles = %v, want [1 2 Chapter 3]", got)
 	}
 	for _, w := range res.Warnings {
 		if strings.Contains(w, "Глав без названия") {

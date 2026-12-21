@@ -3,7 +3,6 @@ package model
 import (
 	"regexp"
 	"strings"
-	"unicode"
 )
 
 // chapterRe matches a leading chapter/part keyword in Russian or English.
@@ -54,41 +53,106 @@ func PrepareHeadings(b *Book) {
 	if b == nil {
 		return
 	}
+	numeric := numericSequenceSections(b)
 	for _, body := range b.Bodies {
-		inferHeadings(body.Sections)
+		inferHeadings(body.Sections, numeric)
 	}
 	for _, body := range b.Bodies {
 		body.Sections = dropPlainTOCs(body.Sections)
 	}
 }
 
-func inferHeadings(sections []*Section) {
+// numericSequenceSections returns the untitled sections whose first paragraph is
+// a bare chapter number and that belong to a consecutive run (n, n+1, ...) of
+// at least two numbers. An isolated number or a stray year is left alone.
+func numericSequenceSections(b *Book) map[*Section]bool {
+	type candidate struct {
+		s *Section
+		n int
+	}
+	var cands []candidate
+	var walk func([]*Section)
+	walk = func(sections []*Section) {
+		for _, s := range sections {
+			if s == nil {
+				continue
+			}
+			if idx := headingCandidateIndex(s); idx >= 0 {
+				if p, ok := s.Content[idx].(*Paragraph); ok {
+					if n, ok := bareNumber(InlinesText(p.Inlines)); ok {
+						cands = append(cands, candidate{s: s, n: n})
+					}
+				}
+			}
+			walk(s.Children)
+		}
+	}
+	for _, body := range b.Bodies {
+		walk(body.Sections)
+	}
+	out := make(map[*Section]bool)
+	for i := 0; i < len(cands); {
+		j := i + 1
+		for j < len(cands) && cands[j].n == cands[j-1].n+1 {
+			j++
+		}
+		if j-i >= 2 {
+			for k := i; k < j; k++ {
+				out[cands[k].s] = true
+			}
+		}
+		i = j
+	}
+	return out
+}
+
+func bareNumber(text string) (int, bool) {
+	t := strings.TrimSpace(text)
+	r := []rune(t)
+	if len(r) == 0 || len(r) > 4 || !allDigits(r) {
+		return 0, false
+	}
+	n := 0
+	for _, c := range r {
+		n = n*10 + int(c-'0')
+	}
+	return n, true
+}
+
+func inferHeadings(sections []*Section, numeric map[*Section]bool) {
 	for _, s := range sections {
-		inferSectionHeading(s)
-		inferHeadings(s.Children)
+		inferSectionHeading(s, numeric)
+		inferHeadings(s.Children, numeric)
 	}
 }
 
-func inferSectionHeading(s *Section) {
+// headingCandidateIndex returns the index of the first non-empty block if it is
+// a paragraph; anything else (image, poem, table, ...) means the section does
+// not start with a heading-like paragraph.
+func headingCandidateIndex(s *Section) int {
 	if s == nil || len(s.Title) > 0 {
-		return
+		return -1
 	}
-	idx := -1
 	for i, blk := range s.Content {
 		switch blk.(type) {
 		case *EmptyLine:
 			continue
 		case *Paragraph:
-			idx = i
+			return i
 		}
-		break
+		return -1
 	}
+	return -1
+}
+
+func inferSectionHeading(s *Section, numeric map[*Section]bool) {
+	idx := headingCandidateIndex(s)
 	if idx < 0 {
 		return
 	}
 	p := s.Content[idx].(*Paragraph)
 	text := InlinesText(p.Inlines)
-	if !looksLikeHeading(text) {
+	if !looksLikeHeading(text, numeric[s]) {
 		return
 	}
 	s.Title = append(s.Title, p)
@@ -115,7 +179,7 @@ func InlinesText(in []Inline) string {
 	return strings.TrimSpace(sb.String())
 }
 
-func looksLikeHeading(text string) bool {
+func looksLikeHeading(text string, numeric bool) bool {
 	t := strings.TrimSpace(text)
 	if t == "" {
 		return false
@@ -127,13 +191,13 @@ func looksLikeHeading(text string) bool {
 	if strings.ContainsRune(".,;:!?…", r[len(r)-1]) {
 		return false
 	}
-	if allDigits(r) && len(r) <= 4 {
+	if strings.ContainsAny(t, `"'«»“”„‘’`) {
+		return false
+	}
+	if numeric {
 		return true
 	}
 	if chapterRe.MatchString(t) {
-		return true
-	}
-	if isAllCaps(r) {
 		return true
 	}
 	norm := strings.ToLower(t)
@@ -151,26 +215,11 @@ func allDigits(r []rune) bool {
 		return false
 	}
 	for _, c := range r {
-		if !unicode.IsDigit(c) {
+		if c < '0' || c > '9' {
 			return false
 		}
 	}
 	return true
-}
-
-// isAllCaps reports whether r has at least two uppercase letters and no
-// lowercase ones; digits, spaces and punctuation are allowed.
-func isAllCaps(r []rune) bool {
-	upper := 0
-	for _, c := range r {
-		if unicode.IsLower(c) {
-			return false
-		}
-		if unicode.IsUpper(c) {
-			upper++
-		}
-	}
-	return upper >= 2
 }
 
 func dropPlainTOCs(sections []*Section) []*Section {
@@ -218,12 +267,29 @@ func isPlainTOCSection(s *Section) bool {
 			if len([]rune(t)) > 100 {
 				return false
 			}
+			if inlinesHaveLink(n.Inlines) {
+				return false
+			}
 			count++
 		default:
 			return false
 		}
 	}
 	return count >= 3
+}
+
+func inlinesHaveLink(in []Inline) bool {
+	for _, x := range in {
+		switch n := x.(type) {
+		case *Link:
+			return true
+		case *Styled:
+			if inlinesHaveLink(n.Children) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func blocksText(blocks []Block) string {
