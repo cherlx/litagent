@@ -135,14 +135,14 @@ func drawPlate(dst *image.RGBA, cfg Config, title, author string) error {
 	innerW := plateW - 2*pad - 2*frame
 
 	// Fit the title: shrink the face until it wraps to <= maxLines within innerW.
-	titleMax := float64(H) * 0.040
-	titleMin := float64(H) * 0.022
+	titleMax := float64(H) * 0.030
+	titleMin := float64(H) * 0.0165
 	const maxTitleLines = 4
 	titleSize, titleFace, titleLines := fitText(titleFont, title, innerW, titleMax, titleMin, maxTitleLines)
 	defer titleFace.Close()
 
 	// Author: smaller, uppercased (small-caps feel), wrapped to <= 2 lines.
-	authorSize := maxf(titleSize*0.5, float64(H)*0.016)
+	authorSize := maxf(titleSize*0.5, float64(H)*0.012)
 	aFace, err := authorFont.face(authorSize)
 	if err != nil {
 		return err
