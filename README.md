@@ -194,7 +194,7 @@ EPUB с DRM не поддерживаются — приложение выда�
 
 ```json
 { "jpegQuality": 88,
-  "plateWidth": 0.80, "plateTop": 0.035,
+  "plateWidth": 0.80, "plateTop": 0.0315,
   "fontTitle": "C:\\Windows\\Fonts\\georgiab.ttf",
   "fontAuthor": "C:\\Windows\\Fonts\\georgia.ttf" }
 ```

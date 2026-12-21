@@ -122,7 +122,7 @@ const (
 	defaultQuality    = 88
 	winFonts          = `C:\Windows\Fonts`
 	defaultPlateWidth = 0.80
-	defaultPlateTop   = 0.035
+	defaultPlateTop   = 0.0315
 )
 
 func withDefaults(c Config) Config {
