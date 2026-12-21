@@ -240,7 +240,7 @@ func isPlainTOCSection(s *Section) bool {
 	}
 	var entries []Block
 	if len(s.Title) > 0 {
-		if !tocHeadingRe.MatchString(blocksText(s.Title)) {
+		if !tocHeadingRe.MatchString(BlocksText(s.Title)) {
 			return false
 		}
 		entries = s.Content
@@ -292,11 +292,18 @@ func inlinesHaveLink(in []Inline) bool {
 	return false
 }
 
-func blocksText(blocks []Block) string {
-	parts := make([]string, 0, len(blocks))
+// BlocksText flattens heading-like blocks (paragraphs and subtitles) into a
+// single plain-text label.
+func BlocksText(blocks []Block) string {
+	var parts []string
 	for _, b := range blocks {
-		if p, ok := b.(*Paragraph); ok {
-			if t := InlinesText(p.Inlines); t != "" {
+		switch n := b.(type) {
+		case *Paragraph:
+			if t := InlinesText(n.Inlines); t != "" {
+				parts = append(parts, t)
+			}
+		case *Subtitle:
+			if t := InlinesText(n.Inlines); t != "" {
 				parts = append(parts, t)
 			}
 		}

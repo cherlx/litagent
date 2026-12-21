@@ -133,7 +133,7 @@ func (b *builder) renderOPF(pl *plan) string {
 			w.WriteString(`    <dc:date>` + escText(d) + "</dc:date>\n")
 		}
 	}
-	if desc := blocksText(m.Annotation); desc != "" {
+	if desc := model.BlocksText(m.Annotation); desc != "" {
 		w.WriteString(`    <dc:description>` + escText(desc) + "</dc:description>\n")
 	}
 	if isbn := strings.TrimSpace(m.ISBN); isbn != "" {

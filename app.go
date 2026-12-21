@@ -12,7 +12,6 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
-	"litagent/core/cover"
 	"litagent/core/epub"
 	"litagent/core/epubcheck"
 	"litagent/core/fb2"
@@ -29,12 +28,11 @@ type App struct {
 	book *model.Book // corrected book from the last run (for export)
 
 	// Generated cover state (see cover_app.go).
-	coverData         []byte           // last generated JPEG, nil if none
-	coverCT           string           // its content type
-	coverTpls         []cover.Template // templates from the wallpaper folder
-	coverIdx          int              // index of the template last used (-1 if none)
-	useGenCover       bool             // embed the generated cover on export
-	coverPlateEnabled bool             // draw title/author plate on generated cover (default true)
+	coverData         []byte // last generated JPEG, nil if none
+	coverCT           string // its content type
+	coverIdx          int    // index of the template last used (-1 if none)
+	useGenCover       bool   // embed the generated cover on export
+	coverPlateEnabled bool   // draw title/author plate on generated cover (default true)
 
 	// Edited metadata, applied to the export copy (see meta_app.go). nil = none.
 	metaEdit *MetaEdit

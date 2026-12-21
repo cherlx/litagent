@@ -99,7 +99,6 @@ func (a *App) GenerateCover(reshuffle bool) (string, error) {
 	a.mu.Lock()
 	a.coverData = data
 	a.coverCT = ct
-	a.coverTpls = tpls
 	a.coverIdx = idx
 	a.useGenCover = true // generating a cover means using it on export
 	a.mu.Unlock()

@@ -26,11 +26,11 @@ func TestPrepareHeadingsInfersChapterTitles(t *testing.T) {
 	wantTitles := []string{"1", "2", "Глава 3", "", "About the Author", "Existing"}
 	for i, want := range wantTitles {
 		s := b.Bodies[0].Sections[i]
-		if got := blocksText(s.Title); got != want {
+		if got := BlocksText(s.Title); got != want {
 			t.Errorf("section %d title = %q, want %q", i, got, want)
 		}
 	}
-	if len(sec.Content) != 1 || blocksText(sec.Content) != "It was a long and ordinary Tuesday in the office." {
+	if len(sec.Content) != 1 || BlocksText(sec.Content) != "It was a long and ordinary Tuesday in the office." {
 		t.Errorf("heading paragraph not removed from content: %+v", sec.Content)
 	}
 	if len(named.Content) != 2 {
@@ -54,7 +54,7 @@ func TestPrepareHeadingsLeavesProseAndNoiseUntitled(t *testing.T) {
 		b := &Book{Bodies: []*Body{{Sections: []*Section{sec}}}}
 		PrepareHeadings(b)
 		if len(sec.Title) != 0 {
-			t.Errorf("%s: wrongly got title %q", name, blocksText(sec.Title))
+			t.Errorf("%s: wrongly got title %q", name, BlocksText(sec.Title))
 		}
 	}
 }
@@ -64,7 +64,7 @@ func TestPrepareHeadingsNumberNeedsSequence(t *testing.T) {
 	b := &Book{Bodies: []*Body{{Sections: []*Section{alone}}}}
 	PrepareHeadings(b)
 	if len(alone.Title) != 0 {
-		t.Errorf("isolated number promoted: %q", blocksText(alone.Title))
+		t.Errorf("isolated number promoted: %q", BlocksText(alone.Title))
 	}
 
 	// Chapters 1, 2, then an insert numbered 1987, then 3: both real runs
@@ -75,11 +75,11 @@ func TestPrepareHeadingsNumberNeedsSequence(t *testing.T) {
 	s3 := &Section{Content: []Block{para("3"), para("Body three.")}}
 	b = &Book{Bodies: []*Body{{Sections: []*Section{s1, s2, year, s3}}}}
 	PrepareHeadings(b)
-	if blocksText(s1.Title) != "1" || blocksText(s2.Title) != "2" {
-		t.Errorf("numeric run not promoted: %q, %q", blocksText(s1.Title), blocksText(s2.Title))
+	if BlocksText(s1.Title) != "1" || BlocksText(s2.Title) != "2" {
+		t.Errorf("numeric run not promoted: %q, %q", BlocksText(s1.Title), BlocksText(s2.Title))
 	}
 	if len(year.Title) != 0 || len(s3.Title) != 0 {
-		t.Errorf("isolated numbers promoted: %q, %q", blocksText(year.Title), blocksText(s3.Title))
+		t.Errorf("isolated numbers promoted: %q, %q", BlocksText(year.Title), BlocksText(s3.Title))
 	}
 }
 

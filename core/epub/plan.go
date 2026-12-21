@@ -138,7 +138,7 @@ func (b *builder) buildPlan() *plan {
 			pl.docs = append(pl.docs, &doc{
 				file:  f,
 				id:    "front_" + idxStr(len(pl.docs)),
-				title: blocksText(body.Title),
+				title: model.BlocksText(body.Title),
 				kind:  kindFront,
 				secs: []*model.Section{{
 					Title:     body.Title,
@@ -398,7 +398,7 @@ func (s *splitter) navFor(sec *model.Section) *navNode {
 	for _, blk := range sec.Content {
 		if p, ok := blk.(*model.Paragraph); ok && p.Heading {
 			n.kids = append(n.kids, &navNode{
-				title: inlinesText(p.Inlines),
+				title: model.InlinesText(p.Inlines),
 				file:  s.pl.fileOf[sec],
 				frag:  s.pl.paraFrag[p],
 			})
@@ -629,46 +629,10 @@ func (b *builder) imageFileName(bin model.Binary, used map[string]bool) string {
 }
 
 func sectionTitle(sec *model.Section) string {
-	if t := blocksText(sec.Title); t != "" {
+	if t := model.BlocksText(sec.Title); t != "" {
 		return t
 	}
 	return "Без названия"
-}
-
-func blocksText(blocks []model.Block) string {
-	var parts []string
-	for _, b := range blocks {
-		switch n := b.(type) {
-		case *model.Paragraph:
-			if s := inlinesText(n.Inlines); s != "" {
-				parts = append(parts, s)
-			}
-		case *model.Subtitle:
-			if s := inlinesText(n.Inlines); s != "" {
-				parts = append(parts, s)
-			}
-		}
-	}
-	return strings.TrimSpace(strings.Join(parts, " "))
-}
-
-func inlinesText(in []model.Inline) string {
-	var sb strings.Builder
-	var walk func([]model.Inline)
-	walk = func(xs []model.Inline) {
-		for _, x := range xs {
-			switch n := x.(type) {
-			case *model.Text:
-				sb.WriteString(n.Value)
-			case *model.Styled:
-				walk(n.Children)
-			case *model.Link:
-				walk(n.Children)
-			}
-		}
-	}
-	walk(in)
-	return strings.TrimSpace(sb.String())
 }
 
 func epigraphSlices(blocks []model.Block) [][]model.Block {

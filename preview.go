@@ -59,7 +59,7 @@ func flattenSection(sec *model.Section, level int, pages []previewPage, toc []pr
 // image + annotation) followed by its content — and appends the matching TOC
 // entry. The order mirrors the EPUB renderer (xhtml.go).
 func appendSectionPage(pages []previewPage, toc []previewTOCEntry, level int, title []model.Block, epigraphs [][]model.Block, image *model.Image, annotation, content []model.Block) ([]previewPage, []previewTOCEntry) {
-	label := previewBlocksText(title)
+	label := model.BlocksText(title)
 	if label == "" {
 		label = "Без названия"
 	}
@@ -194,43 +194,4 @@ func previewTag(k model.StyleKind) string {
 	default:
 		return ""
 	}
-}
-
-// previewBlocksText flattens title/heading blocks to a plain label string.
-// Duplicated (rather than imported) from core/epub/plan.go's blocksText to
-// keep the preview feature independent of the epub package.
-func previewBlocksText(blocks []model.Block) string {
-	var parts []string
-	for _, b := range blocks {
-		switch n := b.(type) {
-		case *model.Paragraph:
-			if s := previewInlinesText(n.Inlines); s != "" {
-				parts = append(parts, s)
-			}
-		case *model.Subtitle:
-			if s := previewInlinesText(n.Inlines); s != "" {
-				parts = append(parts, s)
-			}
-		}
-	}
-	return strings.TrimSpace(strings.Join(parts, " "))
-}
-
-func previewInlinesText(in []model.Inline) string {
-	var sb strings.Builder
-	var walk func([]model.Inline)
-	walk = func(xs []model.Inline) {
-		for _, x := range xs {
-			switch n := x.(type) {
-			case *model.Text:
-				sb.WriteString(n.Value)
-			case *model.Styled:
-				walk(n.Children)
-			case *model.Link:
-				walk(n.Children)
-			}
-		}
-	}
-	walk(in)
-	return strings.TrimSpace(sb.String())
 }
