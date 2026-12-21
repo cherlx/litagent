@@ -14,8 +14,8 @@ import (
 	_ "image/jpeg"
 	_ "image/png"
 
-	"golang.org/x/image/font"
 	xdraw "golang.org/x/image/draw"
+	"golang.org/x/image/font"
 	"golang.org/x/image/math/fixed"
 	_ "golang.org/x/image/webp"
 )
@@ -114,7 +114,7 @@ func drawCover(dst *image.RGBA, src image.Image) {
 }
 
 // drawPlate measures the title/author, draws the white plate (warm frame + soft
-// shadow) in the top half and renders the text centred inside it.
+// shadow) near the top of the cover and renders the text centred inside it.
 func drawPlate(dst *image.RGBA, cfg Config, title, author string) error {
 	if strings.TrimSpace(title) == "" {
 		title = "Без названия"
@@ -135,14 +135,14 @@ func drawPlate(dst *image.RGBA, cfg Config, title, author string) error {
 	innerW := plateW - 2*pad - 2*frame
 
 	// Fit the title: shrink the face until it wraps to <= maxLines within innerW.
-	titleMax := float64(H) * 0.052
-	titleMin := float64(H) * 0.028
+	titleMax := float64(H) * 0.040
+	titleMin := float64(H) * 0.022
 	const maxTitleLines = 4
 	titleSize, titleFace, titleLines := fitText(titleFont, title, innerW, titleMax, titleMin, maxTitleLines)
 	defer titleFace.Close()
 
 	// Author: smaller, uppercased (small-caps feel), wrapped to <= 2 lines.
-	authorSize := maxf(titleSize*0.5, float64(H)*0.020)
+	authorSize := maxf(titleSize*0.5, float64(H)*0.016)
 	aFace, err := authorFont.face(authorSize)
 	if err != nil {
 		return err
@@ -165,8 +165,8 @@ func drawPlate(dst *image.RGBA, cfg Config, title, author string) error {
 	plateH := contentH + 2*pad + 2*frame
 
 	cx := W / 2
-	cy := int(float64(H) * cfg.PlateCenterY)
-	plateRect := image.Rect(cx-plateW/2, cy-plateH/2, cx+plateW/2, cy+plateH/2)
+	top := int(float64(H) * cfg.PlateTop)
+	plateRect := image.Rect(cx-plateW/2, top, cx+plateW/2, top+plateH)
 	radius := maxi(8, W/40)
 
 	// Soft shadow, warm frame, white plate (drawn back-to-front).

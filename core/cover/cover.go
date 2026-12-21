@@ -1,5 +1,5 @@
 // Package cover generates a neat book cover from a random background template:
-// a centred white plate in the top half holds the title and author in a serif
+// a centred white plate near the top holds the title and author in a serif
 // face. It is pure Go (no Wails/GUI dependency) so it can be unit-tested and
 // reused. See the "Генерация обложки" plan.
 package cover
@@ -85,13 +85,13 @@ func isDir(p string) bool {
 // (see withDefaults). It may be loaded from an optional wallpaper/cover.json so
 // the look can be changed without rebuilding.
 type Config struct {
-	Width       int     `json:"width"`        // canvas width in px
-	Height      int     `json:"height"`       // canvas height in px
-	FontTitle   string  `json:"fontTitle"`    // path to the bold serif TTF for the title
-	FontAuthor  string  `json:"fontAuthor"`   // path to the regular serif TTF for the author
-	JPEGQuality int     `json:"jpegQuality"`  // 1..100
-	PlateWidth  float64 `json:"plateWidth"`   // plate width as a fraction of canvas width
-	PlateCenterY float64 `json:"plateCenterY"` // plate vertical centre as a fraction of height
+	Width       int     `json:"width"`       // canvas width in px
+	Height      int     `json:"height"`      // canvas height in px
+	FontTitle   string  `json:"fontTitle"`   // path to the bold serif TTF for the title
+	FontAuthor  string  `json:"fontAuthor"`  // path to the regular serif TTF for the author
+	JPEGQuality int     `json:"jpegQuality"` // 1..100
+	PlateWidth  float64 `json:"plateWidth"`  // plate width as a fraction of canvas width
+	PlateTop    float64 `json:"plateTop"`    // gap from canvas top to plate top, fraction of height
 }
 
 // configFileName is the optional per-folder tuning file.
@@ -122,7 +122,7 @@ const (
 	defaultQuality    = 88
 	winFonts          = `C:\Windows\Fonts`
 	defaultPlateWidth = 0.80
-	defaultPlateCentY = 0.30
+	defaultPlateTop   = 0.035
 )
 
 func withDefaults(c Config) Config {
@@ -141,8 +141,8 @@ func withDefaults(c Config) Config {
 	if c.PlateWidth <= 0 || c.PlateWidth > 1 {
 		c.PlateWidth = defaultPlateWidth
 	}
-	if c.PlateCenterY <= 0 || c.PlateCenterY > 1 {
-		c.PlateCenterY = defaultPlateCentY
+	if c.PlateTop <= 0 || c.PlateTop > 1 {
+		c.PlateTop = defaultPlateTop
 	}
 	return c
 }

@@ -92,12 +92,18 @@ func TestGenerate(t *testing.T) {
 		t.Errorf("size = %v, want %dx%d (template size preserved)", img.Bounds(), tw, th)
 	}
 
-	// The white plate sits centred around PlateCenterY in the top half: sample a
-	// pixel there and expect it to be near-white (the plate), not the dark bg.
-	px := img.At(tw/2, int(float64(th)*cfg.PlateCenterY))
-	r, g, b, _ := px.RGBA()
+	// The white plate starts at PlateTop near the top of the cover: a pixel just
+	// inside its top padding is near-white, while a pixel above it stays the bg.
+	top := int(float64(th) * cfg.PlateTop)
+	plateW := int(float64(tw) * cfg.PlateWidth)
+	pad := int(float64(plateW) * 0.07)
+	r, g, b, _ := img.At(tw/2, top+pad/2).RGBA()
 	if r>>8 < 200 || g>>8 < 200 || b>>8 < 200 {
-		t.Errorf("plate centre not white: rgb=(%d,%d,%d)", r>>8, g>>8, b>>8)
+		t.Errorf("plate top not white: rgb=(%d,%d,%d)", r>>8, g>>8, b>>8)
+	}
+	r, g, b, _ = img.At(tw/2, top-2).RGBA()
+	if r>>8 > 100 || g>>8 > 120 || b>>8 > 150 {
+		t.Errorf("pixel above plate should be background: rgb=(%d,%d,%d)", r>>8, g>>8, b>>8)
 	}
 }
 
