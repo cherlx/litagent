@@ -157,6 +157,33 @@ func TestSelfCheckPassesOnBuiltBook(t *testing.T) {
 	}
 }
 
+func TestSelfCheckIgnoresEmptyParagraphsDroppedByBuilder(t *testing.T) {
+	// An FB2 book often has stray empty <p> elements. The builder deliberately
+	// drops unanchored empty paragraphs (DESIGN §3.9); the self-check must not
+	// count them as lost content. Anchored empty paragraphs and real text still
+	// count and have to survive the round-trip.
+	book := &model.Book{Bodies: []*model.Body{{Sections: []*model.Section{{
+		Title: []model.Block{&model.Paragraph{Inlines: []model.Inline{&model.Text{Value: "Глава"}}}},
+		Content: []model.Block{
+			&model.Paragraph{},
+			&model.Paragraph{Inlines: []model.Inline{&model.Text{Value: " \u00a0 "}}},
+			&model.Paragraph{Heading: true},
+			&model.Paragraph{Inlines: []model.Inline{&model.Text{Value: "Настоящий абзац."}}},
+			&model.Paragraph{ID: "keep", Inlines: []model.Inline{&model.Text{Value: " "}}},
+		},
+	}}}}}
+	if got, _ := countBook(book); got != 3 {
+		t.Fatalf("countBook = %d, want 3 (title + real paragraph + anchored empty)", got)
+	}
+	var buf bytes.Buffer
+	if err := epub.Build(book, epub.Options{}, &buf); err != nil {
+		t.Fatalf("build: %v", err)
+	}
+	if err := selfCheck(book, buf.Bytes()); err != nil {
+		t.Errorf("self-check rejected a valid export with empty paragraphs: %v", err)
+	}
+}
+
 func TestSelfCheckDetectsLostStructure(t *testing.T) {
 	book := &model.Book{Bodies: []*model.Body{{Sections: []*model.Section{
 		{Title: []model.Block{&model.Paragraph{Inlines: []model.Inline{&model.Text{Value: "Глава"}}}},

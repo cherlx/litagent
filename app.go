@@ -266,7 +266,10 @@ func selfCheck(book *model.Book, raw []byte) error {
 
 // countBook counts text paragraphs and footnote references. Paragraphs are a
 // stable invariant: the cover and front matter may add sections, but they do
-// not add text paragraphs that were not in the source.
+// not add text paragraphs that were not in the source. Paragraphs the builder
+// intentionally omits (empty, unanchored body paragraphs and empty headings)
+// are not counted, otherwise every FB2 with a stray empty <p> would fail the
+// export self-check.
 func countBook(book *model.Book) (paragraphs, noterefs int) {
 	var walkInlines func([]model.Inline)
 	walkInlines = func(xs []model.Inline) {
@@ -286,6 +289,9 @@ func countBook(book *model.Book) (paragraphs, noterefs int) {
 	walkBlocks = func(bs []model.Block) {
 		for _, b := range bs {
 			if p, ok := b.(*model.Paragraph); ok {
+				if !epub.ParagraphKept(p) {
+					continue
+				}
 				paragraphs++
 				walkInlines(p.Inlines)
 			}

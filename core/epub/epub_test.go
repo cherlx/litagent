@@ -127,6 +127,7 @@ func TestEmptyParagraphDropped(t *testing.T) {
 	book := &model.Book{Bodies: []*model.Body{{Sections: []*model.Section{{
 		Content: []model.Block{
 			&model.Paragraph{Inlines: []model.Inline{&model.Text{Value: "    "}}}, // empty/nbsp
+			&model.Paragraph{Heading: true},                                       // empty heading
 			&model.Paragraph{Inlines: []model.Inline{&model.Text{Value: "Настоящий абзац."}}},
 			&model.Paragraph{ID: "keep", Inlines: []model.Inline{&model.Text{Value: " "}}}, // empty but anchored
 		},
@@ -134,6 +135,9 @@ func TestEmptyParagraphDropped(t *testing.T) {
 	chap := readEPUB(t, book)["OEBPS/text/chap_0001.xhtml"]
 	if strings.Contains(chap, "<p></p>") || strings.Contains(chap, "<p> </p>") {
 		t.Errorf("empty paragraph emitted:\n%s", chap)
+	}
+	if strings.Contains(chap, `<h4 class="detected-heading"`) {
+		t.Errorf("empty heading emitted:\n%s", chap)
 	}
 	if !strings.Contains(chap, "Настоящий абзац.") {
 		t.Errorf("real paragraph missing:\n%s", chap)

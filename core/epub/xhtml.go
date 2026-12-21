@@ -153,10 +153,10 @@ func (r *renderer) renderBlock(b model.Block) {
 		if frag == "" {
 			frag = safeID(n.ID)
 		}
-		// Drop an empty, anchorless paragraph (no visible text/image/link): it would
-		// render as <p></p>, an unwanted blank line (DESIGN §3.9). Anchored or
-		// heading paragraphs are kept — they may be link targets.
-		if !n.Heading && frag == "" && inlinesEmpty(n.Inlines) {
+		// Drop paragraphs that carry nothing to preserve (see ParagraphKept):
+		// empty, unanchored body paragraphs would render as <p></p>, an unwanted
+		// blank line (DESIGN §3.9), and an empty heading would parse back as nothing.
+		if !ParagraphKept(n) {
 			return
 		}
 		if n.Heading {
@@ -344,6 +344,18 @@ func (r *renderer) imgSrc(binID string) string {
 		return ""
 	}
 	return relHref(r.file, target, "")
+}
+
+// ParagraphKept reports whether p is written into the chapter XHTML. An empty
+// paragraph without an anchor is deliberately dropped so it does not become an
+// unwanted blank line (DESIGN §3.9); an anchored empty paragraph is kept because
+// links may target it. An empty heading is dropped as well: it would render as an
+// empty <h4> and parse back as nothing, breaking the export self-check.
+func ParagraphKept(p *model.Paragraph) bool {
+	if p.Heading {
+		return !inlinesEmpty(p.Inlines)
+	}
+	return p.ID != "" || !inlinesEmpty(p.Inlines)
 }
 
 // inlinesEmpty reports whether a paragraph's inlines carry no visible content: no
