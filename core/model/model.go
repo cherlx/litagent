@@ -63,7 +63,7 @@ type Section struct {
 	Epigraphs  [][]Block
 	Image      *Image
 	Annotation []Block
-	Content    []Block   // block-level content of this section
+	Content    []Block    // block-level content of this section
 	Children   []*Section // nested sections
 }
 
@@ -150,8 +150,9 @@ type TableCell struct {
 
 // Image is a block-level image reference (href is the binary id without '#').
 type Image struct {
-	Href string
-	Alt  string
+	ID    string // optional source anchor (e.g. an image-only <p id="…">)
+	Href  string
+	Alt   string
 	Title string
 }
 

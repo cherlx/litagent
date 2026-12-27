@@ -9,6 +9,17 @@ import (
 // Go's \b is ASCII-only, so a following whitespace, dot or end is used.
 var chapterRe = regexp.MustCompile(`(?i)^(глава|часть|том|книга|пролог|эпилог|приложение|chapter|part|book|prologue|epilogue|appendix)(\s|\.|$)`)
 
+// IsChapterLabel reports whether text is a standalone chapter/part label such
+// as "Chapter 1" or "Глава 2" (not a sentence that merely starts with one).
+func IsChapterLabel(text string) bool {
+	t := strings.TrimSpace(text)
+	if t == "" || len([]rune(t)) > 40 || !chapterRe.MatchString(t) {
+		return false
+	}
+	r := []rune(t)
+	return !strings.ContainsRune(".,;:!?…", r[len(r)-1])
+}
+
 // tocHeadingRe matches the visible heading of a plain-text table of contents.
 var tocHeadingRe = regexp.MustCompile(`(?i)^(table of contents|contents|оглавление|содержание)$`)
 

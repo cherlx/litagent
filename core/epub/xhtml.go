@@ -281,7 +281,11 @@ func (r *renderer) renderBlock(b model.Block) {
 		if alt == "" {
 			alt = n.Title
 		}
-		r.w.WriteString(`<div class="image"><img src="` + escAttr(src) + `" alt="` + escAttr(alt) + `"/></div>` + "\n")
+		r.w.WriteString(`<div class="image"`)
+		if id := safeID(n.ID); id != "" {
+			r.w.WriteString(` id="` + id + `"`)
+		}
+		r.w.WriteString(`><img src="` + escAttr(src) + `" alt="` + escAttr(alt) + `"/></div>` + "\n")
 	case *model.TextAuthor:
 		r.renderTextAuthor(n.Inlines)
 	}

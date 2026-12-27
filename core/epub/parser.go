@@ -59,6 +59,7 @@ func Parse(r io.Reader) (*model.Book, error) {
 		return nil, err
 	}
 	opfDir := path.Dir(opfPath)
+	navTitles := parseNavTitles(zr, opf, opfDir)
 
 	book := &model.Book{}
 	applyMetadata(&book.Meta, opf)
@@ -141,6 +142,9 @@ func Parse(r io.Reader) (*model.Book, error) {
 		}
 		if isCoverDoc(doc, book.Meta.CoverHref) {
 			continue
+		}
+		if chapterPath != notesPath {
+			applyNavTitle(doc.sections, navTitles[chapterPath])
 		}
 		body.Sections = append(body.Sections, doc.sections...)
 		notes.Sections = append(notes.Sections, doc.notes...)
@@ -563,6 +567,7 @@ type xhtmlParser struct {
 	out         *parseOutput
 	doc         docResult
 	backLabel   *[]model.Inline // captures the leading note backlink as the note title
+	sawHeading  bool            // current paragraph contained a role="heading" span
 }
 
 // sectionState is the mutable state of one section while its subtree is read.
@@ -704,7 +709,7 @@ func (p *xhtmlParser) parseBlockElement(e xml.StartElement, st *sectionState) {
 	name := local(e)
 
 	switch {
-	case isHeading(name):
+	case isHeading(name) || hasRole(e, "heading"):
 		p.parseHeading(e, st)
 	case name == "p":
 		if b := p.parseParagraph(e, st); b != nil {
@@ -729,6 +734,12 @@ func (p *xhtmlParser) parseBlockElement(e xml.StartElement, st *sectionState) {
 	case name == "aside":
 		p.handleAside(e, st)
 	case name == "a":
+		if isDeadHref(attr(e, "href")) {
+			// A dead wrapper (javascript:, ibooks:///) must not hide the
+			// content inside it: flatten so nested images stay visible.
+			p.flattenInto(e, st)
+			return
+		}
 		href := p.normalizeHref(attr(e, "href"))
 		link := &model.Link{Href: href, Note: isNoteref(e), Children: p.parseInlines("a")}
 		p.out.links = append(p.out.links, link)
@@ -745,9 +756,16 @@ func (p *xhtmlParser) parseBlockElement(e xml.StartElement, st *sectionState) {
 
 func (p *xhtmlParser) parseHeading(e xml.StartElement, st *sectionState) {
 	lines := splitInlineLines(p.parseInlines(local(e)))
+	p.addHeading(st, lines, hasClass(e, "detected-heading"))
+}
 
+// addHeading routes a heading to the section title or to the content. A
+// heading at the very start of a section becomes its title; a short chapter
+// label just before it ("Chapter 1") is folded into the title as its first
+// line, so the output gets one real <h1>Chapter 1<br/>The Boy Who Lived</h1>.
+func (p *xhtmlParser) addHeading(st *sectionState, lines [][]model.Inline, detected bool) {
 	switch {
-	case hasClass(e, "detected-heading"):
+	case detected:
 		if in := joinLines(lines); len(in) > 0 {
 			st.sec.Content = append(st.sec.Content, &model.Paragraph{Heading: true, Inlines: in})
 		}
@@ -756,12 +774,38 @@ func (p *xhtmlParser) parseHeading(e xml.StartElement, st *sectionState) {
 	case st.note && !st.titleSeen:
 		p.setTitle(st, lines)
 	case !st.titleSeen && !st.note && !hasContent(st.sec):
+		if label := absorbChapterLabel(st.sec); label != nil {
+			lines = append(label, lines...)
+		}
 		p.setTitle(st, lines)
 	default:
 		if in := joinLines(lines); len(in) > 0 {
 			st.sec.Content = append(st.sec.Content, &model.Paragraph{Heading: true, Inlines: in})
 		}
 	}
+}
+
+// absorbChapterLabel removes a leading standalone "Chapter N" paragraph (it
+// may be preceded by blank spacer paragraphs) from content and returns it for
+// inclusion in the section title.
+func absorbChapterLabel(sec *model.Section) [][]model.Inline {
+	content := sec.Content
+	for i := len(content) - 1; i >= 0; i-- {
+		switch n := content[i].(type) {
+		case *model.EmptyLine:
+			continue
+		case *model.Paragraph:
+			if inlinesEmpty(n.Inlines) {
+				continue
+			}
+			if model.IsChapterLabel(model.InlinesText(n.Inlines)) {
+				sec.Content = append(content[:i], content[i+1:]...)
+				return [][]model.Inline{n.Inlines}
+			}
+		}
+		return nil
+	}
+	return nil
 }
 
 func (p *xhtmlParser) setTitle(st *sectionState, lines [][]model.Inline) {
@@ -778,6 +822,7 @@ func (p *xhtmlParser) parseParagraph(e xml.StartElement, st *sectionState) model
 		p.skipElement(e)
 		return nil
 	}
+	p.sawHeading = false
 	var in []model.Inline
 	if st.note && !st.titleSeen && !hasClass(e, "note-title") {
 		var label []model.Inline
@@ -790,6 +835,8 @@ func (p *xhtmlParser) parseParagraph(e xml.StartElement, st *sectionState) model
 	} else {
 		in = p.parseInlines("p")
 	}
+	sawHeading := p.sawHeading
+	p.sawHeading = false
 
 	switch {
 	case hasClass(e, "empty-line"):
@@ -803,8 +850,17 @@ func (p *xhtmlParser) parseParagraph(e xml.StartElement, st *sectionState) model
 		return nil
 	}
 
-	// A paragraph holding only an image becomes a block image (centred).
-	if img, ok := onlyImage(in); ok && attr(e, "id") == "" {
+	// A paragraph that consists of a role="heading" span is a real heading,
+	// e.g. <p class="s3"><span role="heading">The Boy Who Lived</span></p>.
+	if sawHeading && !st.note {
+		p.addHeading(st, splitInlineLines(in), false)
+		return nil
+	}
+
+	// A paragraph holding only an image becomes a block image (centred). Its
+	// id is kept as the image anchor so links to the paragraph still resolve.
+	if img, ok := onlyImage(in); ok {
+		img.ID = attr(e, "id")
 		return img
 	}
 
@@ -846,6 +902,9 @@ func (p *xhtmlParser) extractImage(e xml.StartElement, st *sectionState) {
 	p.parseSectionInto(&sectionState{sec: holder}, "div")
 	for _, b := range holder.Content {
 		if img, ok := b.(*model.Image); ok {
+			if img.ID == "" {
+				img.ID = attr(e, "id")
+			}
 			st.sec.Content = append(st.sec.Content, img)
 			return
 		}
@@ -1041,7 +1100,7 @@ func (p *xhtmlParser) imageBlock(e xml.StartElement) model.Block {
 	if id == "" {
 		return nil
 	}
-	return &model.Image{Href: id, Alt: attr(e, "alt"), Title: attr(e, "title")}
+	return &model.Image{ID: attr(e, "id"), Href: id, Alt: attr(e, "alt"), Title: attr(e, "title")}
 }
 
 // parseInlines reads inline content until the closing tag named stop, trimming
@@ -1069,6 +1128,9 @@ func (p *xhtmlParser) parseInlinesRaw(stop string) []model.Inline {
 				p.skipElement(t)
 				break
 			}
+			if hasRole(t, "heading") {
+				p.sawHeading = true
+			}
 			name := local(t)
 			switch name {
 			case "a":
@@ -1081,10 +1143,18 @@ func (p *xhtmlParser) parseInlinesRaw(stop string) []model.Inline {
 					}
 					break
 				}
+				href := attr(t, "href")
+				kids := p.parseInlinesRaw("a")
+				if isDeadHref(href) {
+					// Keep the visible content (often an image) but drop the
+					// non-working iBooks / JavaScript wrapper.
+					out = append(out, kids...)
+					break
+				}
 				link := &model.Link{
-					Href:     p.normalizeHref(attr(t, "href")),
+					Href:     p.normalizeHref(href),
 					Note:     isNoteref(t),
-					Children: p.parseInlinesRaw("a"),
+					Children: kids,
 				}
 				p.out.links = append(p.out.links, link)
 				out = append(out, link)
@@ -1198,6 +1268,23 @@ func endLocal(e xml.EndElement) string { return strings.ToLower(e.Name.Local) }
 
 func isHeading(name string) bool {
 	return len(name) == 2 && name[0] == 'h' && name[1] >= '1' && name[1] <= '6'
+}
+
+// hasRole reports whether e carries the given ARIA role token.
+func hasRole(e xml.StartElement, role string) bool {
+	for _, f := range strings.Fields(strings.ToLower(attr(e, "role"))) {
+		if f == role {
+			return true
+		}
+	}
+	return false
+}
+
+// isDeadHref matches wrappers that do nothing in a clean, script-free EPUB:
+// Apple's iBooks deep links and JavaScript URLs. Their visible content is kept.
+func isDeadHref(href string) bool {
+	h := strings.ToLower(strings.TrimSpace(href))
+	return strings.HasPrefix(h, "javascript:") || strings.HasPrefix(h, "vbscript:") || strings.HasPrefix(h, "ibooks:")
 }
 
 func attr(e xml.StartElement, name string) string {
@@ -1381,7 +1468,7 @@ func joinLines(lines [][]model.Inline) []model.Inline {
 	return out
 }
 
-func onlyImage(in []model.Inline) (model.Block, bool) {
+func onlyImage(in []model.Inline) (*model.Image, bool) {
 	if len(in) != 1 {
 		return nil, false
 	}
@@ -1393,15 +1480,39 @@ func onlyImage(in []model.Inline) (model.Block, bool) {
 }
 
 func emptySection(s *model.Section) bool {
-	return len(s.Title) == 0 && len(s.Content) == 0 && len(s.Children) == 0 && s.Image == nil
+	if len(s.Title) > 0 || len(s.Children) > 0 || s.Image != nil {
+		return false
+	}
+	for _, b := range s.Content {
+		switch n := b.(type) {
+		case *model.EmptyLine:
+			continue
+		case *model.Paragraph:
+			// An unanchored blank paragraph is dropped by the builder, so it
+			// does not make a section (e.g. an empty glossary) non-empty.
+			if n.ID == "" && inlinesEmpty(n.Inlines) {
+				continue
+			}
+		}
+		return false
+	}
+	return true
 }
 
 // hasContent reports whether a section already holds real (non-spacer) blocks.
 func hasContent(s *model.Section) bool {
 	for _, b := range s.Content {
-		if _, ok := b.(*model.EmptyLine); !ok {
-			return true
+		switch n := b.(type) {
+		case *model.EmptyLine:
+			continue
+		case *model.Paragraph:
+			// Blank spacers and a standalone "Chapter N" label do not stop a
+			// following heading from becoming the section title.
+			if inlinesEmpty(n.Inlines) || model.IsChapterLabel(model.InlinesText(n.Inlines)) {
+				continue
+			}
 		}
+		return true
 	}
 	return false
 }
