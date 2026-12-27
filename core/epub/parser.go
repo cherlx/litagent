@@ -235,16 +235,6 @@ type OPF struct {
 	} `xml:"guide"`
 }
 
-// hasDRM checks if EPUB has encryption.xml indicating DRM.
-func hasDRM(zr *zip.Reader) bool {
-	for _, f := range zr.File {
-		if strings.ToLower(f.Name) == "meta-inf/encryption.xml" {
-			return true
-		}
-	}
-	return false
-}
-
 // findOPFPath reads META-INF/container.xml to find the OPF file path.
 func findOPFPath(zr *zip.Reader) (string, error) {
 	for _, f := range zr.File {
@@ -889,6 +879,10 @@ func (p *xhtmlParser) handleAside(e xml.StartElement, st *sectionState) {
 	p.flattenInto(e, st)
 }
 
+func isDefaultBacklink(in []model.Inline) bool {
+	return strings.TrimSpace(model.InlinesText(in)) == noteDefaultBacklink
+}
+
 func (p *xhtmlParser) addNote(sec *model.Section) {
 	if emptySection(sec) {
 		return
@@ -1080,7 +1074,9 @@ func (p *xhtmlParser) parseInlinesRaw(stop string) []model.Inline {
 			case "a":
 				if hasClass(t, "backlink") {
 					kids := p.parseInlinesRaw("a")
-					if p.backLabel != nil && len(*p.backLabel) == 0 {
+					// The fallback return arrow is presentation, not a note
+					// title: litagent writes it for notes that have no label.
+					if p.backLabel != nil && len(*p.backLabel) == 0 && !isDefaultBacklink(kids) {
 						*p.backLabel = kids
 					}
 					break

@@ -195,6 +195,48 @@ func TestFootnotesEmbeddedInCitingChapters(t *testing.T) {
 	}
 }
 
+// TestDefaultBacklinkIsNotANoteTitle guards the roundtrip of a note without a
+// number/title: litagent writes the "↩" fallback backlink, and re-parsing must
+// not turn that presentation arrow into a note title (otherwise the export
+// self-check sees an extra paragraph and blocks the file).
+func TestDefaultBacklinkIsNotANoteTitle(t *testing.T) {
+	book := &model.Book{
+		Meta: model.Metadata{Title: "Notes", Lang: "ru"},
+		Bodies: []*model.Body{{Sections: []*model.Section{{
+			ID:      "ch1",
+			Title:   []model.Block{para(txt("Глава"))},
+			Content: []model.Block{para(txt("Текст"), noteLink("#n1", "1"), txt("."))},
+		}}}},
+		Notes: &model.Body{Sections: []*model.Section{{
+			ID:      "n1",
+			Content: []model.Block{para(txt("Сноска без номера."))},
+		}}},
+	}
+
+	files := readEPUB(t, book)
+	chapter := ""
+	for name, content := range files {
+		if strings.HasPrefix(name, "OEBPS/text/chap_") {
+			chapter += content
+		}
+	}
+	if !strings.Contains(chapter, `class="backlink" epub:type="noteref" href="#noteref-1">`+noteDefaultBacklink+`</a>`) {
+		t.Fatalf("default backlink missing in chapter:\n%s", chapter)
+	}
+
+	reparsed := parseTestEPUB(t, files)
+	if reparsed.Notes == nil || len(reparsed.Notes.Sections) != 1 {
+		t.Fatalf("notes after roundtrip = %+v", reparsed.Notes)
+	}
+	n := reparsed.Notes.Sections[0]
+	if len(n.Title) != 0 {
+		t.Errorf("fallback backlink leaked into note title: %q", model.BlocksText(n.Title))
+	}
+	if got := model.BlocksText(n.Content); got != "Сноска без номера." {
+		t.Errorf("note content = %q", got)
+	}
+}
+
 // TestSplitChapterEmbedsFootnotesInOwnFile ensures that when an oversized
 // chapter is split, a footnote stays in the XHTML file of the section that
 // actually cites it.

@@ -65,12 +65,17 @@ func (r *renderer) renderEmbeddedNote(file string, n *model.Section) {
 	r.renderNote(n, back)
 }
 
+// noteDefaultBacklink is the fallback label of a note's leading link back to
+// the reference when the note has no number/title of its own. It is pure
+// presentation and must not be mistaken for note text on re-parse.
+const noteDefaultBacklink = "↩"
+
 // noteBackLabel is the text of the note's leading link back to the reference:
 // the note number with a trailing dot, as in the Kindle Publishing Guidelines.
 func noteBackLabel(n *model.Section) string {
 	label := strings.TrimSpace(model.InlinesText(blocksInline(n.Title)))
 	if label == "" {
-		return "↩"
+		return noteDefaultBacklink
 	}
 	last := label[len(label)-1]
 	if (last >= '0' && last <= '9') || (last >= 'a' && last <= 'z') || (last >= 'A' && last <= 'Z') {
