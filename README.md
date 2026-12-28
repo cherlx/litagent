@@ -24,6 +24,17 @@
 
 ---
 
+## ✨ Что нового в v1.6.2
+
+- **Исправлен экспорт книг с разделом без заголовка.** Служебная подпись
+  «Без названия» из оглавления EPUB больше не превращается в настоящий заголовок
+  при повторном разборе файла, поэтому самопроверка экспорта больше не падает с
+  ошибкой «абзацев на один больше, чем ожидалось».
+- Собранные EPUB теперь помечаются в метаданных OPF меткой `litagent:processed`
+  (версия и дата сборки) — задел для режима библиотеки.
+
+---
+
 ## ✨ Что нового в v1.6.1
 
 - **Имя файла EPUB снова — только название книги.** Шаблон
@@ -371,6 +382,8 @@ Why: FB2 is the dominant Russian-language e-book format, but most readers do not
 **Findings (v1.5):** every edit in the Edits section shows both the original and the corrected (green) snippet with a wider context window (±28 characters) plus the exact before → after chip.
 
 **Export name (v1.6.1):** the save dialog again suggests just the book title (`<Title>.epub`, tags stripped). The short-lived `YYYY-MM-DD-Author-Title` template from v1.6.0 was reverted because Send to Kindle uses the file name as the book title in the library.
+
+**Export fix (v1.6.2):** books with a chapter that has no title no longer fail the export self-check (the synthetic "Без названия" TOC label is no longer imported as a real heading). Built EPUBs also carry a `litagent:processed` metadata stamp (version + date).
 
 **Note:** input formats are **FB2 and EPUB**. The typography engine detects the book language and applies Russian or English rules (or only common safe rules for other languages). Additional input formats (TXT/DOCX) are on the roadmap but not yet implemented. DRM-protected EPUBs are not supported.
 
