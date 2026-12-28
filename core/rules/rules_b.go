@@ -134,7 +134,9 @@ func nbspPrep(m meta, s string) (string, []Finding) {
 		if i+1 >= len(runes) || !isWordRune(runes[i+1]) {
 			continue
 		}
-		fs = append(fs, m.find(" ", nbsp, runeContext(runes, j, i+1)))
+		f := m.find(" ", nbsp, runeContext(runes, j, i+1))
+		fixed := string(runes[j:i]) + string(nbspRune)
+		fs = append(fs, f.withAfterContext(runeContextRepl(runes, j, i+1, fixed)))
 		runes[i] = nbspRune
 	}
 	if len(fs) == 0 {
@@ -203,7 +205,9 @@ func nbspUnits(m meta, s string) (string, []Finding) {
 		if k-j == 1 && (k >= len(runes) || runes[k] != '.') {
 			continue
 		}
-		fs = append(fs, m.find(" ", nbsp, runeContext(runes, i-1, k)))
+		f := m.find(" ", nbsp, runeContext(runes, i-1, k))
+		fixed := string(runes[i-1:i]) + string(nbspRune) + string(runes[i+1:k])
+		fs = append(fs, f.withAfterContext(runeContextRepl(runes, i-1, k, fixed)))
 		runes[i] = nbspRune
 	}
 	if len(fs) == 0 {
@@ -239,7 +243,8 @@ var ruleDialogDash = containerRule{
 		}
 		before := string(runes[k])
 		m := meta{id: "dialog-dash", category: "typography", level: ConfB}
-		f := m.find(before, "—", runeContext(runes, k, k+1))
+		f := m.find(before, "—", runeContext(runes, k, k+1)).
+			withAfterContext(runeContextRepl(runes, k, k+1, "—"))
 		runes[k] = '—'
 		t.Value = string(runes)
 		return []Finding{f}
@@ -279,7 +284,8 @@ var ruleDialogDashGlue = containerRule{
 			return nil
 		}
 		m := meta{id: "dialog-dash-glue", category: "typography", level: ConfB}
-		f := m.find(string(runes[k]), "— ", runeContext(runes, k, k+1))
+		f := m.find(string(runes[k]), "— ", runeContext(runes, k, k+1)).
+			withAfterContext(runeContextRepl(runes, k, k+1, "— "))
 		out := append([]rune{}, runes[:k]...)
 		out = append(out, '—', ' ')
 		out = append(out, runes[k+1:]...)
@@ -351,5 +357,7 @@ func convertRange(m meta, runes []rune, a, b int, fs *[]Finding) {
 	}
 	before := string(runes[a:b])
 	runes[hyphen] = enDash
-	*fs = append(*fs, m.find(before, string(runes[a:b]), runeContext(runes, a, b)))
+	after := string(runes[a:b])
+	*fs = append(*fs, m.find(before, after, runeContext(runes, a, b)).
+		withAfterContext(runeContextRepl(runes, a, b, after)))
 }

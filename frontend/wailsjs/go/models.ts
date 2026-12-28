@@ -26,6 +26,7 @@ export namespace main {
 	    ruleId: string;
 	    section: string;
 	    context: string;
+	    afterContext: string;
 	    before: string;
 	    after: string;
 	
@@ -38,6 +39,7 @@ export namespace main {
 	        this.ruleId = source["ruleId"];
 	        this.section = source["section"];
 	        this.context = source["context"];
+	        this.afterContext = source["afterContext"];
 	        this.before = source["before"];
 	        this.after = source["after"];
 	    }

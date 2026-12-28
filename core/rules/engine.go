@@ -40,6 +40,16 @@ type Finding struct {
 	Context  string // snippet with the change marked
 	Before   string
 	After    string
+	// AfterContext is the same snippet as Context with the replacement applied
+	// (the changed span is marked the same way). Empty when there is no window
+	// around the edit (trim, structural findings).
+	AfterContext string
+}
+
+// withAfterContext attaches the corrected snippet to a windowed finding.
+func (f Finding) withAfterContext(ctx string) Finding {
+	f.AfterContext = ctx
+	return f
 }
 
 // meta carries a rule's identity so transforms can build findings.

@@ -75,11 +75,12 @@ type RuleStat struct {
 }
 
 type FindingView struct {
-	RuleID  string `json:"ruleId"`
-	Section string `json:"section"`
-	Context string `json:"context"`
-	Before  string `json:"before"`
-	After   string `json:"after"`
+	RuleID       string `json:"ruleId"`
+	Section      string `json:"section"`
+	Context      string `json:"context"`
+	AfterContext string `json:"afterContext"`
+	Before       string `json:"before"`
+	After        string `json:"after"`
 }
 
 type LoadResult struct {
@@ -502,11 +503,12 @@ func buildResult(path string, book *model.Book, profile string, findings []rules
 		}
 		sent[f.RuleID]++
 		views = append(views, FindingView{
-			RuleID:  f.RuleID,
-			Section: f.Section,
-			Context: f.Context,
-			Before:  f.Before,
-			After:   f.After,
+			RuleID:       f.RuleID,
+			Section:      f.Section,
+			Context:      f.Context,
+			AfterContext: f.AfterContext,
+			Before:       f.Before,
+			After:        f.After,
 		})
 	}
 

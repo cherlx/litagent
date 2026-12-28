@@ -52,12 +52,18 @@ type quoteState struct {
 
 func (st *quoteState) process(m meta, s string) (string, []Finding) {
 	runes := []rune(s)
+	// fixed mirrors the text with the replacements made so far, so a finding's
+	// AfterContext reflects earlier conversions in the same run as well.
+	fixed := make([]rune, len(runes))
+	copy(fixed, runes)
 	out := make([]rune, 0, len(runes))
 	var fs []Finding
 	for i, r := range runes {
 		repl, changed := st.convert(r)
 		if changed {
-			fs = append(fs, m.find(string(r), string(repl), runeContext(runes, i, i+1)))
+			f := m.find(string(r), string(repl), runeContext(runes, i, i+1))
+			fixed[i] = repl
+			fs = append(fs, f.withAfterContext(runeContextRepl(fixed, i, i+1, string(repl))))
 		}
 		out = append(out, repl)
 		st.prev = repl

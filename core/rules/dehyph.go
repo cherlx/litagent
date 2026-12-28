@@ -48,7 +48,8 @@ func dehyphFn(m meta, s string) (string, []Finding) {
 		}
 		b.WriteString(joined)
 		fs = append(fs, Finding{RuleID: m.id, Category: m.category, Level: ConfB,
-			Before: match, After: joined, Context: contextAround(s, ms, me)})
+			Before: match, After: joined, Context: contextAround(s, ms, me)}.
+			withAfterContext(contextAroundRepl(s, ms, me, joined)))
 		last = me
 	}
 	b.WriteString(s[last:])

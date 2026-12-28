@@ -139,12 +139,18 @@
       <ul class="flist">
         {#each shownCapped as f, i (i)}
           {@const c = ctxParts(f.context)}
+          {@const a = f.afterContext ? ctxParts(f.afterContext) : null}
           <li class="finding">
             <span class="rid">{f.ruleId}</span>
             {#if f.section}<span class="sec">#{f.section}</span>{/if}
-            {#if c.mid}
-              <code class="ctx">{c.pre}<mark>{c.mid}</mark>{c.post}</code>
-            {/if}
+            <div class="clips">
+              {#if c.mid}
+                <code class="ctx">{c.pre}<mark>{c.mid}</mark>{c.post}</code>
+              {/if}
+              {#if a}
+                <code class="ctx fixed">{a.pre}<mark class="fix">{a.mid}</mark>{a.post}</code>
+              {/if}
+            </div>
             <span class="diff"><del>{f.before}</del><span class="arrow">→</span><ins>{f.after}</ins></span>
           </li>
         {/each}
@@ -270,9 +276,8 @@
   .flist { list-style: none; margin: 0; padding: 0; }
   .finding {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 10px;
-    flex-wrap: wrap;
     margin-bottom: 7px;
     padding: 9px 12px;
     background: var(--surface);
@@ -281,6 +286,8 @@
     font-size: 13px;
   }
   .rid {
+    flex: none;
+    margin-top: 1px;
     font-family: var(--mono);
     font-size: 11px;
     font-weight: 600;
@@ -289,7 +296,8 @@
     padding: 2px 6px;
     border-radius: 5px;
   }
-  .sec { color: var(--muted); font-size: 11.5px; }
+  .sec { flex: none; margin-top: 2px; color: var(--muted); font-size: 11.5px; }
+  .clips { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
   .ctx {
     font-family: var(--mono);
     font-size: 12.5px;
@@ -297,9 +305,22 @@
     border-radius: 6px;
     padding: 2px 7px;
     white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-width: 100%;
   }
   .ctx mark { background: var(--mark); color: var(--mark-ink); border-radius: 3px; padding: 0 1px; }
-  .diff { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 12.5px; margin-left: auto; }
+  .ctx.fixed { background: var(--fix-bg); }
+  .ctx.fixed mark { background: var(--fix-mark); color: var(--fix-ink); font-weight: 600; }
+  .diff {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    margin-left: auto;
+    padding-top: 2px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+  }
   del { color: var(--danger); text-decoration: line-through; background: var(--danger-soft); border-radius: 4px; padding: 1px 5px; white-space: pre; }
   ins { color: var(--ok); text-decoration: none; background: var(--ok-soft); border-radius: 4px; padding: 1px 5px; white-space: pre; }
   .arrow { color: var(--muted); }

@@ -24,6 +24,16 @@
 
 ---
 
+## ✨ Что нового в v1.5.0
+
+- **В «Правках» видно, как фрагмент выглядит после исправления.** Под исходным
+  фрагментом показывается зелёная строка «стало» — та же фраза с применённой
+  заменой, изменённое место подсвечено. Окно контекста расширено с 12 до 28
+  знаков с каждой стороны, чтобы было понятнее, что и как исправлено. Точный
+  чип «было → стало» справа остался.
+
+---
+
 ## ✨ Что нового в v1.4.0
 
 - **Новый интерфейс «Бумага».** Светлая тема по умолчанию, тёмная и «как в
@@ -231,7 +241,7 @@ Calibre — большой комбайн-библиотека. litagent — у�
 
 | Раздел | Что делает |
 |---|---|
-| **Правки** | Список всех найденных правок, сгруппированный по правилам, с диффом «было → стало». Слева — правила со счётчиками и галочками: верхняя галка включает или выключает **все правки сразу**, галка у правила откатывает только его. Клик по названию правила фильтрует список, `/` — поиск по названиям правил. |
+| **Правки** | Список всех найденных правок, сгруппированный по правилам: у каждой видны исходный и исправленный (зелёный) фрагменты в контексте и точный дифф «было → стало». Слева — правила со счётчиками и галочками: верхняя галка включает или выключает **все правки сразу**, галка у правила откатывает только его. Клик по названию правила фильтрует список, `/` — поиск по названиям правил. |
 | **Превью** | Оглавление слева, глава целиком — на странице справа. Есть переход по номеру страницы и «‹ Пред. / След. ›». |
 | **Обложка** | Генерация обложки из шаблонов (см. ниже). |
 | **Метаданные** | Редактирование названия, авторов, переводчиков, языка, издателя, серии, даты, ISBN, ключевых слов и аннотации. Изменения применяются при сборке. Кнопка «убрать теги» чистит `[мусор]` из названия. |
@@ -337,6 +347,8 @@ Runtime собирается из JDK через `jlink` и не хранитс�
 Why: FB2 is the dominant Russian-language e-book format, but most readers do not open it while all of them open EPUB. FB2 files — especially OCR'd ones — carry typographic noise (double spaces, hyphens instead of dashes, straight quotes, broken hyphenation). litagent cleans the text and builds a tidy EPUB 3.3 with valid navigation, `epub:type` footnotes, semantic markup and no stylesheet, plus an optional generated cover. Every edit is grouped by rule and can be toggled off individually or all at once — nothing is applied blindly. The preview opens on the table of contents and shows every chapter in full, and the result can be checked and repaired with the bundled official EPUBCheck 5.3.0: the "Fix (rebuild)" button re-builds the file from scratch next to the original as `<name>.litagent-fixed.epub` and re-checks it.
 
 **UI (v1.4):** a light-first "paper" theme with dark/system options, a left rail that shows the rules panel only inside the Edits section, tooltips on every control, drag & drop, a `Ctrl+K` command palette and keyboard shortcuts (`1–4` sections, `Ctrl+O` open, `Ctrl+E` export, `/` rule search, `?` help).
+
+**Findings (v1.5):** every edit in the Edits section shows both the original and the corrected (green) snippet with a wider context window (±28 characters) plus the exact before → after chip.
 
 **Note:** input formats are **FB2 and EPUB**. The typography engine detects the book language and applies Russian or English rules (or only common safe rules for other languages). Additional input formats (TXT/DOCX) are on the roadmap but not yet implemented. DRM-protected EPUBs are not supported.
 

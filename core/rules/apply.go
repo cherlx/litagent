@@ -30,7 +30,8 @@ func applyRegex(m meta, re *regexp.Regexp, repl func([]string) string, s string)
 		b.WriteString(replacement)
 		last = loc[1]
 		if replacement != match {
-			fs = append(fs, m.find(match, replacement, contextAround(s, loc[0], loc[1])))
+			f := m.find(match, replacement, contextAround(s, loc[0], loc[1]))
+			fs = append(fs, f.withAfterContext(contextAroundRepl(s, loc[0], loc[1], replacement)))
 		}
 	}
 	b.WriteString(s[last:])
@@ -54,23 +55,37 @@ func trimFinding(secID, before, after string) Finding {
 	}
 }
 
-// contextAround returns up to 12 runes on each side of [start,end) (byte
-// offsets) with the changed span marked, for display in the review UI.
+// contextWindow is how many runes of surrounding text a finding snippet shows
+// on each side of the changed span.
+const contextWindow = 28
+
+// contextAround returns up to contextWindow runes on each side of [start,end)
+// (byte offsets) with the changed span marked, for display in the review UI.
 func contextAround(s string, start, end int) string {
-	return lastRunes(s[:start], 12) + "⟦" + s[start:end] + "⟧" + firstRunes(s[end:], 12)
+	return contextAroundRepl(s, start, end, s[start:end])
+}
+
+// contextAroundRepl is contextAround for a span that becomes repl.
+func contextAroundRepl(s string, start, end int, repl string) string {
+	return lastRunes(s[:start], contextWindow) + "⟦" + repl + "⟧" + firstRunes(s[end:], contextWindow)
 }
 
 // runeContext is the rune-index equivalent for function rules.
 func runeContext(runes []rune, start, end int) string {
-	lo := start - 12
+	return runeContextRepl(runes, start, end, string(runes[start:end]))
+}
+
+// runeContextRepl is runeContext for a span that becomes repl.
+func runeContextRepl(runes []rune, start, end int, repl string) string {
+	lo := start - contextWindow
 	if lo < 0 {
 		lo = 0
 	}
-	hi := end + 12
+	hi := end + contextWindow
 	if hi > len(runes) {
 		hi = len(runes)
 	}
-	return string(runes[lo:start]) + "⟦" + string(runes[start:end]) + "⟧" + string(runes[end:hi])
+	return string(runes[lo:start]) + "⟦" + repl + "⟧" + string(runes[end:hi])
 }
 
 func firstRunes(s string, n int) string {
