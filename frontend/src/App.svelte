@@ -1,17 +1,42 @@
 <script lang="ts">
-  import { Open, OpenPath, Reload, Export, PreviewInfo, PreviewPage, CoverInfo, GenerateCover, ApplyCover, ClearCover, GetMetadata, SetMetadata, CleanTitleTags, GetCoverPlate, SetCoverPlate, Version, CheckEPUB, FixEPUB } from "../wailsjs/go/main/App";
-  import type { main } from "../wailsjs/go/models";
   import { onDestroy, onMount } from "svelte";
-  import { EventsOff, EventsOn } from "../wailsjs/runtime/runtime";
-
-  // Event payloads are not part of the generated bindings, so the EPUBCheck
-  // report shape is declared here (mirrors epubcheck.Report in Go).
-  type CheckIssue = { severity: string; id: string; message: string; path: string; line: number; column: number };
-  type CheckReport = {
-    version: string; file: string; fatal: number; error: number; warning: number; usage: number; issues: CheckIssue[];
-  };
-  // Payload of the "epubcheck:fixed" event (mirrors main.FixEPUBResult).
-  type FixReport = { outPath: string; after: CheckReport | null; warnings: string[] };
+  import {
+    Open,
+    OpenPath,
+    Reload,
+    Export,
+    PreviewInfo,
+    PreviewPage,
+    CoverInfo,
+    GenerateCover,
+    ApplyCover,
+    ClearCover,
+    GetMetadata,
+    SetMetadata,
+    CleanTitleTags,
+    SetCoverPlate,
+    Version,
+    CheckEPUB,
+    FixEPUB,
+  } from "../wailsjs/go/main/App";
+  import type { main } from "../wailsjs/go/models";
+  import { EventsOff, EventsOn, OnFileDrop, OnFileDropOff } from "../wailsjs/runtime/runtime";
+  import Icon from "./lib/Icon.svelte";
+  import EmptyState from "./components/EmptyState.svelte";
+  import Rail from "./components/Rail.svelte";
+  import FindingsView from "./components/FindingsView.svelte";
+  import PreviewView from "./components/PreviewView.svelte";
+  import CoverView from "./components/CoverView.svelte";
+  import MetaView from "./components/MetaView.svelte";
+  import CheckPanel from "./components/CheckPanel.svelte";
+  import CommandPalette from "./components/CommandPalette.svelte";
+  import HelpOverlay from "./components/HelpOverlay.svelte";
+  import Toasts from "./components/Toasts.svelte";
+  import { tip, tipLayer } from "./lib/tooltip";
+  import { pushToast } from "./lib/toasts";
+  import { applyTheme, onSystemThemeChange, readTheme } from "./lib/theme";
+  import type { Theme } from "./lib/theme";
+  import type { CheckReport, FixReport, PaletteCommand, View } from "./lib/types";
 
   let result: main.LoadResult | null = null;
   let enabled = new Set<string>();
@@ -19,7 +44,7 @@
   let errorMsg = "";
   let statusMsg = "";
   let filterRule: string | null = null;
-  let view: "findings" | "preview" | "cover" | "meta" = "findings";
+  let view: View = "findings";
 
   let previewPageCount = 0;
   let previewIndex = 0;
@@ -27,7 +52,6 @@
   let previewHtmlPage = "";
   let previewJumpInput = "";
   let previewToc: main.PreviewTOCEntryView[] = [];
-  let previewMode: "toc" | "page" = "toc";
 
   let coverInfo: main.CoverInfoView | null = null;
   let genCoverUri = "";
@@ -40,13 +64,38 @@
   let check: CheckReport | null = null;
   let checkError = "";
   let lastCheckedPath = "";
+  let checkClosed = false;
 
   let fixBusy = false;
   let fix: FixReport | null = null;
   let fixError = "";
 
-  // The repair button is always rendered next to a report; it is enabled only
-  // when EPUBCheck actually found something fixable.
+  let theme: Theme = readTheme();
+  let paletteOpen = false;
+  let paletteQuery = "";
+  let paletteIdx = 0;
+  let helpOpen = false;
+  let findingsRef: FindingsView | null = null;
+  let unsubTheme: (() => void) | null = null;
+
+  const VIEW_TITLES: Record<View, string> = {
+    findings: "Правки",
+    preview: "Превью",
+    cover: "Обложка",
+    meta: "Метаданные",
+  };
+
+  function plural(n: number, forms: [string, string, string]): string {
+    const a = Math.abs(n) % 100;
+    const b = a % 10;
+    if (a > 10 && a < 20) return forms[2];
+    if (b > 1 && b < 5) return forms[1];
+    if (b === 1) return forms[0];
+    return forms[2];
+  }
+
+  // The repair button is rendered next to a report; it is enabled only when
+  // EPUBCheck actually found something fixable.
   $: fixable = !!check && check.fatal + check.error + check.warning > 0;
   $: fixTitle = fix
     ? "Уже исправлено — результат ниже"
@@ -56,11 +105,39 @@
         ? "Пересобрать книгу по правилам litagent: файл ляжет рядом как <имя>.litagent-fixed.epub, исходник не изменится"
         : "EPUBCheck проблем не нашёл — пересобирать нечего";
 
+  $: if (statusMsg) {
+    pushToast(statusMsg, "ok");
+    statusMsg = "";
+  }
+  $: if (errorMsg) {
+    pushToast(errorMsg, "err");
+    errorMsg = "";
+  }
+
+  $: viewTitle = VIEW_TITLES[view];
+  $: viewSub =
+    view === "findings"
+      ? !result
+        ? ""
+        : result.total > 0
+          ? `${result.total} ${plural(result.total, ["правка", "правки", "правок"])} · правил включено ${enabled.size} из ${result.rules.length}`
+          : "Правок нет"
+      : view === "preview"
+        ? previewTitle
+        : view === "cover"
+          ? "Сгенерировать из шаблона или оставить исходную"
+          : "Изменения применяются при сборке EPUB";
+
+  $: cardTitle = meta?.title?.trim() || result?.meta.title || "—";
+  $: cardAuthor = meta?.authors?.split("\n")[0]?.trim() || result?.meta.author || "—";
+  $: cardLang = meta?.lang?.trim() || result?.meta.lang || "";
+
   async function runEpubcheck() {
     checkError = "";
     check = null;
     fix = null;
     fixError = "";
+    checkClosed = false;
     try {
       // CheckEPUB returns the chosen path at once; the report arrives as an
       // event so the window stays responsive during the run.
@@ -77,9 +154,8 @@
   // runFix rebuilds the checked file through the model (written next to it as
   // <name>.litagent-fixed.epub) and re-checks it; results arrive as events.
   async function runFix() {
-    if (!lastCheckedPath || !fixable || fixBusy) return;
+    if (!lastCheckedPath || !fixable || fixBusy || fix) return;
     fixError = "";
-    fix = null;
     fixBusy = true;
     try {
       await FixEPUB(lastCheckedPath);
@@ -97,34 +173,6 @@
       errorMsg = String(e);
     }
   }
-
-  onMount(async () => {
-    EventsOn("epubcheck:done", (rep: CheckReport) => {
-      check = rep;
-      checkBusy = false;
-    });
-    EventsOn("epubcheck:failed", (msg: string) => {
-      checkError = String(msg);
-      checkBusy = false;
-    });
-    EventsOn("epubcheck:fixed", (res: FixReport) => {
-      fix = res;
-      fixBusy = false;
-    });
-    EventsOn("epubcheck:fixfailed", (msg: string) => {
-      fixError = String(msg);
-      fixBusy = false;
-    });
-    try {
-      appVersion = await Version();
-    } catch (e) {
-      // non-critical: leave appVersion empty
-    }
-  });
-
-  onDestroy(() => {
-    EventsOff("epubcheck:done", "epubcheck:failed", "epubcheck:fixed", "epubcheck:fixfailed");
-  });
 
   async function showMeta() {
     view = "meta";
@@ -195,11 +243,12 @@
     }
   }
 
-  async function togglePlate() {
+  async function togglePlate(next: boolean) {
+    plateEnabled = next;
     errorMsg = "";
     statusMsg = "";
     try {
-      await SetCoverPlate(plateEnabled);
+      await SetCoverPlate(next);
       statusMsg = "Настройка сохранена";
     } catch (e) {
       errorMsg = String(e);
@@ -217,7 +266,6 @@
       const info = await PreviewInfo();
       previewPageCount = info.pageCount;
       previewToc = info.toc;
-      previewMode = "toc";
       applyPreviewPage(info.page);
     } catch (e) {
       errorMsg = String(e);
@@ -226,7 +274,6 @@
 
   async function loadPreviewPage(n: number) {
     if (n < 0 || n >= previewPageCount) return;
-    previewMode = "page";
     try {
       applyPreviewPage(await PreviewPage(n));
     } catch (e) {
@@ -235,7 +282,6 @@
   }
 
   async function openPreviewPage(n: number) {
-    previewMode = "page";
     await loadPreviewPage(n);
   }
 
@@ -257,6 +303,15 @@
     await loadPreviewInfo();
   }
 
+  async function setView(v: View) {
+    paletteOpen = false;
+    helpOpen = false;
+    if (v === "preview") await showPreview();
+    else if (v === "cover") await showCover();
+    else if (v === "meta") await showMeta();
+    else view = v;
+  }
+
   // applyLoaded makes a loaded book the current one and refreshes the active tab.
   async function applyLoaded(r: main.LoadResult) {
     result = r;
@@ -271,13 +326,13 @@
     previewHtmlPage = "";
     previewJumpInput = "";
     previewToc = [];
-    previewMode = "toc";
     check = null;
     checkError = "";
+    checkClosed = false;
     fix = null;
     fixError = "";
 
-    // подгрузить данные активной вкладки под новую книгу
+    // подгрузить данные активного раздела под новую книгу
     if (view === "meta") await showMeta();
     else if (view === "preview") await loadPreviewInfo();
     else if (view === "cover") await showCover();
@@ -285,11 +340,26 @@
   }
 
   async function openFile() {
+    if (loading) return;
     loading = true;
     errorMsg = "";
     statusMsg = "";
     try {
       const r = await Open();
+      if (r) await applyLoaded(r);
+    } catch (e) {
+      errorMsg = String(e);
+    } finally {
+      loading = false;
+    }
+  }
+
+  async function openDropped(path: string) {
+    loading = true;
+    errorMsg = "";
+    statusMsg = "";
+    try {
+      const r = await OpenPath(path);
       if (r) await applyLoaded(r);
     } catch (e) {
       errorMsg = String(e);
@@ -310,11 +380,9 @@
         const info = await PreviewInfo();
         previewPageCount = info.pageCount;
         previewToc = info.toc;
-        if (previewMode === "page") {
-          const target = Math.min(previewIndex, Math.max(previewPageCount - 1, 0));
-          if (target <= 0) applyPreviewPage(info.page);
-          else await loadPreviewPage(target);
-        }
+        const target = Math.min(previewIndex, Math.max(previewPageCount - 1, 0));
+        if (target <= 0) applyPreviewPage(info.page);
+        else await loadPreviewPage(target);
       }
     } catch (e) {
       errorMsg = String(e);
@@ -339,17 +407,6 @@
     await reload();
   }
 
-  // indeterminate keeps the master checkbox in a "partially on" state when only
-  // some rules are enabled.
-  function indeterminate(node: HTMLInputElement, value: boolean) {
-    node.indeterminate = value;
-    return {
-      update(v: boolean) {
-        node.indeterminate = v;
-      },
-    };
-  }
-
   $: allRulesOn = !!result && result.rules.length > 0 && result.rules.every((r) => enabled.has(r.id));
   $: rulesPartial =
     !!result &&
@@ -357,6 +414,7 @@
     result.rules.some((r) => !enabled.has(r.id));
 
   async function exportEpub() {
+    if (loading || !result) return;
     loading = true;
     errorMsg = "";
     statusMsg = "";
@@ -374,13 +432,6 @@
     filterRule = filterRule === id ? null : id;
   }
 
-  function ctxParts(ctx: string) {
-    const a = ctx.indexOf("⟦");
-    const b = ctx.indexOf("⟧");
-    if (a < 0 || b < 0) return { pre: ctx, mid: "", post: "" };
-    return { pre: ctx.slice(0, a), mid: ctx.slice(a + 1, b), post: ctx.slice(b + 1) };
-  }
-
   $: shown = result
     ? filterRule
       ? result.findings.filter((f) => f.ruleId === filterRule)
@@ -388,902 +439,357 @@
     : [];
   $: shownCapped = shown.slice(0, DISPLAY_CAP);
   $: selectedRuleCount = result && filterRule ? result.rules.find((r) => r.id === filterRule)?.count ?? 0 : 0;
+  $: filterRuleName = filterRule && result ? result.rules.find((r) => r.id === filterRule)?.name ?? filterRule : null;
+
+  /* ================= тема ================= */
+  function setTheme(t: Theme) {
+    theme = t;
+    applyTheme(t);
+  }
+
+  /* ================= палитра команд ================= */
+  $: allCommands = [
+    { id: "open", title: result ? "Открыть другую книгу…" : "Открыть FB2/EPUB…", icon: "folder-open", hint: "Ctrl+O", enabled: !loading },
+    { id: "export", title: "Собрать EPUB…", icon: "save", hint: "Ctrl+E", enabled: !!result && !loading },
+    { id: "check", title: "Проверить EPUB…", icon: "shield", hint: "", enabled: !checkBusy && !fixBusy },
+    { id: "fix", title: "Исправить (пересобрать)", icon: "rotate", hint: "", enabled: fixable && !fix && !fixBusy },
+    { id: "view:findings", title: "Раздел: Правки", icon: "list", hint: "1", enabled: !!result },
+    { id: "view:preview", title: "Раздел: Превью", icon: "eye", hint: "2", enabled: !!result },
+    { id: "view:cover", title: "Раздел: Обложка", icon: "image", hint: "3", enabled: !!result },
+    { id: "view:meta", title: "Раздел: Метаданные", icon: "doc", hint: "4", enabled: !!result },
+    { id: "theme:auto", title: "Тема: как в системе", icon: "monitor", hint: "", enabled: true },
+    { id: "theme:light", title: "Тема: светлая «Бумага»", icon: "sun", hint: "", enabled: true },
+    { id: "theme:dark", title: "Тема: тёмная", icon: "moon", hint: "", enabled: true },
+    { id: "help", title: "Горячие клавиши", icon: "help", hint: "?", enabled: true },
+  ] as PaletteCommand[];
+  $: palQuery = paletteQuery.trim().toLowerCase();
+  $: palFiltered = allCommands.filter((c) => !palQuery || c.title.toLowerCase().includes(palQuery));
+  $: palActive = palFiltered.filter((c) => c.enabled);
+  $: palActiveId = palActive.length ? palActive[Math.min(paletteIdx, palActive.length - 1)].id : null;
+
+  function togglePalette() {
+    if (paletteOpen) {
+      paletteOpen = false;
+      return;
+    }
+    paletteOpen = true;
+    helpOpen = false;
+    paletteQuery = "";
+    paletteIdx = 0;
+  }
+
+  function onPaletteQuery(q: string) {
+    paletteQuery = q;
+    paletteIdx = 0;
+  }
+
+  function movePalette(delta: number) {
+    const n = palActive.length;
+    if (!n) return;
+    paletteIdx = (Math.min(paletteIdx, n - 1) + delta + n) % n;
+  }
+
+  function runCommand(id: string) {
+    paletteOpen = false;
+    if (id === "open") {
+      openFile();
+    } else if (id === "export") {
+      exportEpub();
+    } else if (id === "check") {
+      runEpubcheck();
+    } else if (id === "fix") {
+      runFix();
+    } else if (id.startsWith("view:")) {
+      setView(id.slice(5) as View);
+    } else if (id.startsWith("theme:")) {
+      setTheme(id.slice(6) as Theme);
+    } else if (id === "help") {
+      helpOpen = true;
+    }
+  }
+
+  /* ================= горячие клавиши ================= */
+  function isTyping(t: EventTarget | null): boolean {
+    const el = t as HTMLElement | null;
+    if (!el || !el.tagName) return false;
+    return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable;
+  }
+
+  function onKeydown(e: KeyboardEvent) {
+    const key = e.key;
+    const ctrl = e.ctrlKey || e.metaKey;
+
+    if (ctrl && e.code === "KeyK") {
+      e.preventDefault();
+      togglePalette();
+      return;
+    }
+    if (key === "Escape") {
+      if (paletteOpen) {
+        paletteOpen = false;
+        return;
+      }
+      if (helpOpen) helpOpen = false;
+      return;
+    }
+    if (paletteOpen) {
+      if (key === "ArrowDown" || key === "ArrowUp") {
+        e.preventDefault();
+        movePalette(key === "ArrowDown" ? 1 : -1);
+        return;
+      }
+      if (key === "Enter") {
+        e.preventDefault();
+        const cur = palActive[Math.min(paletteIdx, Math.max(palActive.length - 1, 0))];
+        if (cur) runCommand(cur.id);
+      }
+      return;
+    }
+    if (helpOpen) return;
+    if (ctrl && e.code === "KeyO") {
+      e.preventDefault();
+      openFile();
+      return;
+    }
+    if (ctrl && e.code === "KeyE") {
+      e.preventDefault();
+      exportEpub();
+      return;
+    }
+    if (isTyping(e.target)) return;
+    if (key === "?") {
+      e.preventDefault();
+      helpOpen = true;
+      return;
+    }
+    if (!result) return;
+    if (key === "1" || key === "2" || key === "3" || key === "4") {
+      setView((["findings", "preview", "cover", "meta"] as View[])[Number(key) - 1]);
+      return;
+    }
+    if (key === "/" && view === "findings") {
+      e.preventDefault();
+      findingsRef?.focusSearch();
+    }
+  }
+
+  onMount(async () => {
+    EventsOn("epubcheck:done", (rep: CheckReport) => {
+      check = rep;
+      checkBusy = false;
+    });
+    EventsOn("epubcheck:failed", (msg: string) => {
+      checkError = String(msg);
+      checkBusy = false;
+    });
+    EventsOn("epubcheck:fixed", (res: FixReport) => {
+      fix = res;
+      fixBusy = false;
+    });
+    EventsOn("epubcheck:fixfailed", (msg: string) => {
+      fixError = String(msg);
+      fixBusy = false;
+    });
+
+    applyTheme(theme);
+    unsubTheme = onSystemThemeChange(() => {
+      if (theme === "auto") applyTheme("auto");
+    });
+
+    window.addEventListener("keydown", onKeydown);
+
+    OnFileDrop(
+      (_x: number, _y: number, paths: string[]) => {
+        if (!paths || paths.length === 0 || loading) return;
+        const p = paths.find((x) => /\.(fb2|epub)$/i.test(x));
+        if (!p) {
+          pushToast("Поддерживаются только .fb2 и .epub", "err");
+          return;
+        }
+        openDropped(p);
+      },
+      true
+    );
+
+    try {
+      appVersion = await Version();
+    } catch (e) {
+      // non-critical: leave appVersion empty
+    }
+  });
+
+  onDestroy(() => {
+    EventsOff("epubcheck:done", "epubcheck:failed", "epubcheck:fixed", "epubcheck:fixfailed");
+    OnFileDropOff();
+    window.removeEventListener("keydown", onKeydown);
+    if (unsubTheme) unsubTheme();
+  });
 </script>
 
-<header>
-  <div class="toolbar">
-    <div class="brand">litagent {#if appVersion}<span class="ver">{appVersion}</span>{/if}</div>
-    <button on:click={openFile} disabled={loading}>Открыть FB2/EPUB…</button>
-    <button on:click={exportEpub} disabled={loading || !result}>Собрать EPUB…</button>
-    <button on:click={runEpubcheck} disabled={checkBusy} title="Проверить EPUB официальным валидатором EPUBCheck 5.3.0">
-      {checkBusy ? "Проверка…" : "Проверить EPUB…"}
-    </button>
-    {#if result}
-      <span class="tabs">
-        <button class:tab-active={view === "findings"} on:click={() => (view = "findings")}>Правки</button>
-        <button class:tab-active={view === "preview"} on:click={showPreview}>Превью</button>
-        <button class:tab-active={view === "cover"} on:click={showCover}>Обложка</button>
-        <button class:tab-active={view === "meta"} on:click={showMeta}>Метаданные</button>
-      </span>
-    {/if}
-    <div class="spacer"></div>
-    {#if loading}<span class="status">обработка…</span>{/if}
-    {#if statusMsg}<span class="status ok">{statusMsg}</span>{/if}
-    {#if errorMsg}<span class="status err">{errorMsg}</span>{/if}
-  </div>
-  {#if result}<div class="file" title={result.name}>{result.name}</div>{/if}
-</header>
-
-{#if checkError}
-  <div class="warnings">
-    <b>EPUBCheck недоступен:</b> {checkError}
-  </div>
-{/if}
-
-{#if check}
-  <div class="warnings">
-    <b>EPUBCheck {check.version}:</b>
-    {check.fatal} fatal, {check.error} ошибок, {check.warning} предупреждений, {check.usage} замечаний
-    {#if check.issues.length > 0}
-      <ul>
-        {#each check.issues.slice(0, 50) as issue}
-          <li>[{issue.severity}] {issue.id}: {issue.message}{#if issue.path} — {issue.path}{#if issue.line} ({issue.line}){/if}{/if}</li>
-        {/each}
-      </ul>
-      {#if check.issues.length > 50}
-        <div>Показаны первые 50 из {check.issues.length}.</div>
-      {/if}
-    {/if}
-  </div>
-{/if}
-
-{#if check}
-  <div class="warnings">
-    <button class="small" on:click={runFix} disabled={fixBusy || !!fix || !fixable} title={fixTitle}>
-      {fixBusy ? "Исправление…" : "Исправить (пересобрать)"}
-    </button>
-    {#if fixable && !fix}
-      Пересобрать книгу через litagent: результат ляжет рядом как
-      <b>.litagent-fixed.epub</b>, исходный файл не изменится.
-    {/if}
-  </div>
-{/if}
-
-{#if fixError}
-  <div class="warnings"><b>Не удалось исправить:</b> {fixError}</div>
-{/if}
-
-{#if fix}
-  <div class="warnings">
-    <b>Исправлено:</b> {fix.outPath}
-    {#if fix.after}
-      {#if fix.after.fatal + fix.after.error > 0}
-        <div>
-          После пересборки осталось {fix.after.fatal + fix.after.error} проблем — их воспроизводит сам сборщик,
-          это баг litagent: сообщите о нём.
-        </div>
-        <ul>
-          {#each fix.after.issues.slice(0, 20) as issue}
-            <li>[{issue.severity}] {issue.id}: {issue.message}</li>
-          {/each}
-        </ul>
-      {:else}
-        <div>Повторная проверка: 0 ошибок, {fix.after.warning} предупреждений.</div>
-      {/if}
-    {:else}
-      <div>Повторная проверка недоступна (нет Java/EPUBCheck) — файл просто собран заново.</div>
-    {/if}
-    {#if fix.warnings.length > 0}
-      <div>Замечания модели: {fix.warnings.length}.</div>
-    {/if}
-    <button class="small" on:click={openFixed}>Открыть исправленный</button>
-  </div>
-{/if}
-
 {#if !result}
-  <div class="empty">
-    <p>
-      Откройте файл <b>.fb2</b> или <b>.epub</b>, чтобы проверить и исправить типографику,<br />
-      а затем собрать чистый EPUB 3.3 для любой читалки.<br />
-      Язык (русский или английский) и заголовки глав определяются автоматически.<br />
-      EPUB с обфускацией шрифтов (например, Enhanced Editions) поддерживаются.
-    </p>
-  </div>
+  <EmptyState {loading} version={appVersion} {theme} onOpen={openFile} onTheme={setTheme} />
 {:else}
-  <div class="meta">
-    <div><span class="k">Книга</span> {result.meta.title || "—"}</div>
-    <div><span class="k">Автор</span> {result.meta.author || "—"}</div>
-    <div><span class="k">Язык</span> {result.meta.lang || "—"}</div>
-    <div title="Профиль правил типографики, выбранный по языку книги"><span class="k">Профиль</span> {result.profile || "—"}</div>
-    <div><span class="k">Глав</span> {result.meta.sections}</div>
-    <div><span class="k">Обложка</span> {result.meta.hasCover ? "да" : "нет"}</div>
-    <div><span class="k">Правок</span> {result.total}</div>
-    {#if result.guardRejected > 0}
-      <div title="Слишком рискованные правки движок не применил">
-        <span class="k">Отклонено</span> {result.guardRejected}
-      </div>
-    {/if}
-  </div>
+  <div class="shell">
+    <Rail
+      version={appVersion}
+      title={cardTitle}
+      author={cardAuthor}
+      lang={cardLang}
+      chapters={result.meta.sections}
+      total={result.total}
+      {view}
+      {theme}
+      onView={setView}
+      onTheme={setTheme}
+      onHelp={() => (helpOpen = true)}
+    />
 
-  {#if result.warnings && result.warnings.length > 0}
-    <details class="warnings">
-      <summary>Замечания ({result.warnings.length})</summary>
-      <ul>
-        {#each result.warnings as w}
-          <li>{w}</li>
-        {/each}
-      </ul>
-    </details>
-  {/if}
+    <div class="workspace-main">
+      <header class="topbar">
+        <div class="topbar-title">
+          <h1>{viewTitle}</h1>
+          <div class="topbar-sub">{viewSub}</div>
+        </div>
+        <div class="topbar-actions">
+          {#if loading}
+            <span class="status"><span class="spinner"></span>обработка…</span>
+          {/if}
+          <button
+            type="button"
+            class="icon-btn"
+            disabled={loading}
+            aria-label="Открыть другую книгу"
+            use:tip={"Открыть другую книгу · Ctrl+O"}
+            on:click={openFile}
+          ><Icon name="folder-open" /></button>
+          <button
+            type="button"
+            class="btn"
+            disabled={checkBusy || fixBusy}
+            use:tip={"Выбрать EPUB-файл и проверить его официальным валидатором EPUBCheck 5.3.0"}
+            on:click={runEpubcheck}
+          >
+            <Icon name="shield" />{checkBusy ? "Проверка…" : "Проверить EPUB…"}
+          </button>
+          <button
+            type="button"
+            class="btn btn-primary"
+            disabled={loading}
+            use:tip={"Собрать книгу в EPUB 3.3 и сохранить в выбранный файл · Ctrl+E"}
+            on:click={exportEpub}
+          >
+            <Icon name="save" />Собрать EPUB…
+          </button>
+        </div>
+      </header>
 
-  <main>
-    <aside>
-      <div class="aside-head">
-        <label class="all-rules" title={allRulesOn ? "Снять все правки" : "Включить все правки"}>
-          <input
-            type="checkbox"
-            checked={allRulesOn}
-            use:indeterminate={rulesPartial}
-            on:change={toggleAllRules}
+      <CheckPanel
+        {check}
+        {checkBusy}
+        {checkError}
+        {fix}
+        {fixBusy}
+        {fixError}
+        {fixable}
+        {fixTitle}
+        {lastCheckedPath}
+        closed={checkClosed}
+        onFix={runFix}
+        onOpenFixed={openFixed}
+        onClose={() => (checkClosed = true)}
+      />
+
+      <main class="content">
+        {#if view === "findings"}
+          <FindingsView
+            bind:this={findingsRef}
+            {result}
+            {enabled}
+            {filterRule}
+            {filterRuleName}
+            {shown}
+            {shownCapped}
+            {selectedRuleCount}
+            {allRulesOn}
+            {rulesPartial}
+            onToggleRule={toggleRule}
+            onToggleAll={toggleAllRules}
+            onSelectRule={selectRule}
+            onClearFilter={() => (filterRule = null)}
           />
-          Правила
-        </label>
-        <span class="rules-count">{enabled.size} / {result.rules.length}</span>
-        {#if filterRule}<button class="link" on:click={() => (filterRule = null)}>сбросить фильтр</button>{/if}
-      </div>
-      <div class="legend">
-        Галка у правила откатывает его; верхняя галка включает или выключает все правки сразу.
-      </div>
-      <ul class="rules">
-        {#each result.rules as r}
-          <li class:zero={r.count === 0} class:active={filterRule === r.id}>
-            <input
-              type="checkbox"
-              checked={enabled.has(r.id)}
-              on:change={() => toggleRule(r.id)}
-              title="Включить/откатить правило"
-            />
-            <span class="lvl lvl-{r.level}">{r.level}</span>
-            <button class="rname" on:click={() => selectRule(r.id)}>{r.name}</button>
-            <span class="cnt">{r.count}</span>
-          </li>
-        {/each}
-      </ul>
-    </aside>
-
-    {#if view === "preview"}
-      <section class="preview-wrap">
-        <div class="preview-bar toolbar">
-          {#if previewMode === "page"}
-            <button class="small" on:click={() => (previewMode = "toc")}>← Оглавление</button>
-            <button class="small" on:click={prevPage} disabled={previewIndex <= 0}>‹ Пред.</button>
-            <span class="page-indicator">
-              Стр.
-              <input
-                class="page-input"
-                type="number"
-                min="1"
-                max={previewPageCount}
-                bind:value={previewJumpInput}
-                on:change={jumpToPage}
-                placeholder={String(previewIndex + 1)}
-              />
-              / {previewPageCount}
-            </span>
-            <button class="small" on:click={nextPage} disabled={previewIndex >= previewPageCount - 1}>След. ›</button>
-            {#if previewTitle}<span class="page-title" title={previewTitle}>{previewTitle}</span>{/if}
-          {:else}
-            <span class="page-title">Оглавление</span>
-            <span class="page-indicator">Глав: {previewToc.length}</span>
-          {/if}
-        </div>
-
-        {#if previewMode === "toc"}
-          <section class="preview-toc">
-            {#if previewToc.length === 0}
-              <div class="none">Оглавление пусто.</div>
-            {:else}
-              <ul class="toc-list">
-                {#each previewToc as e}
-                  <li>
-                    <button
-                      class="toc-item"
-                      style={`padding-left: ${14 + e.level * 18}px`}
-                      on:click={() => openPreviewPage(e.page)}
-                    >
-                      {e.title}
-                    </button>
-                  </li>
-                {/each}
-              </ul>
-            {/if}
-          </section>
+        {:else if view === "preview"}
+          <PreviewView
+            {previewPageCount}
+            {previewIndex}
+            {previewTitle}
+            {previewHtmlPage}
+            {previewToc}
+            bind:previewJumpInput
+            onOpenPage={openPreviewPage}
+            onPrev={prevPage}
+            onNext={nextPage}
+            onJump={jumpToPage}
+          />
+        {:else if view === "cover"}
+          <CoverView
+            {coverInfo}
+            {genCoverUri}
+            {plateEnabled}
+            {loading}
+            onGenerate={generateCover}
+            onTogglePlate={togglePlate}
+            onToggleApply={toggleApply}
+          />
         {:else}
-          <section class="preview">{@html previewHtmlPage}</section>
+          <MetaView {meta} onSave={saveMeta} onCleanTitle={cleanTitle} />
         {/if}
-      </section>
-    {:else if view === "meta"}
-      <section class="meta-tab">
-        {#if meta}
-          <div class="meta-hint">
-            Правки применяются при «Собрать EPUB». Серию оставьте пустой, чтобы её не было в списке читалки.
-          </div>
-          <div class="form">
-            <label class="wide">
-              <span>Название</span>
-              <div class="row">
-                <input bind:value={meta.title} on:change={saveMeta} />
-                <button class="small" on:click={cleanTitle} title="Убрать [теги] из названия">убрать теги</button>
-              </div>
-            </label>
-            <label class="wide">
-              <span>Авторы (по одному в строке)</span>
-              <textarea rows="2" bind:value={meta.authors} on:change={saveMeta}></textarea>
-            </label>
-            <label class="wide">
-              <span>Переводчики (по одному в строке)</span>
-              <textarea rows="2" bind:value={meta.translators} on:change={saveMeta}></textarea>
-            </label>
-            <label>
-              <span>Язык</span>
-              <input bind:value={meta.lang} on:change={saveMeta} placeholder="ru" />
-            </label>
-            <label>
-              <span>Издатель</span>
-              <input bind:value={meta.publisher} on:change={saveMeta} />
-            </label>
-            <label>
-              <span>Серия</span>
-              <input bind:value={meta.seriesName} on:change={saveMeta} placeholder="(пусто — без серии)" />
-            </label>
-            <label>
-              <span>№ в серии</span>
-              <input bind:value={meta.seriesNumber} on:change={saveMeta} />
-            </label>
-            <label>
-              <span>Дата / год</span>
-              <input bind:value={meta.date} on:change={saveMeta} />
-            </label>
-            <label>
-              <span>ISBN</span>
-              <input bind:value={meta.isbn} on:change={saveMeta} />
-            </label>
-            <label class="wide">
-              <span>Ключевые слова (через запятую)</span>
-              <input bind:value={meta.keywords} on:change={saveMeta} />
-            </label>
-            <label class="wide">
-              <span>Аннотация</span>
-              <textarea rows="5" bind:value={meta.annotation} on:change={saveMeta}></textarea>
-            </label>
-          </div>
-        {:else}
-          <div class="meta-hint">Загрузка метаданных…</div>
-        {/if}
-      </section>
-    {:else if view === "cover"}
-      <section class="cover-tab">
-        <div class="cover-bar">
-          <label class="apply-toggle" title="Добавить название книги и автора на обложку">
-            <input type="checkbox" bind:checked={plateEnabled} on:change={togglePlate} />
-            Добавить название на обложку
-          </label>
-          <button on:click={() => generateCover(false)} disabled={loading}>Сгенерировать</button>
-          <button on:click={() => generateCover(true)} disabled={loading || !genCoverUri}>Другой шаблон</button>
-          {#if genCoverUri}
-            <label class="apply-toggle" title="Снимите, чтобы оставить исходную обложку">
-              <input type="checkbox" checked={coverInfo?.applied} on:change={toggleApply} />
-              Использовать в EPUB
-            </label>
-          {/if}
-          {#if coverInfo}
-            <span class="cover-hint">
-              Шаблонов: {coverInfo.templateCount}
-              {#if coverInfo.applied}· <span class="ok">✓ будет в книге</span>{/if}
-            </span>
-          {/if}
-        </div>
-        <div class="cover-note">
-          «Сгенерировать» сразу помечает обложку к сборке (галка «Использовать в EPUB» включена).
-          Дальше — «Собрать EPUB…».
-        </div>
-        {#if coverInfo && coverInfo.templateCount === 0}
-          <div class="cover-warn">
-            В папке нет картинок. Положите изображения (.jpg/.png) в папку:<br />
-            <code>{coverInfo.wallpaperDir}</code>
-          </div>
-        {/if}
-        <div class="cover-cols">
-          <div class="cover-col">
-            <div class="cover-cap">Текущая обложка</div>
-            {#if coverInfo?.originalDataUri}
-              <img class="cover-img" src={coverInfo.originalDataUri} alt="текущая обложка" />
-            {:else}
-              <div class="cover-none">нет</div>
-            {/if}
-          </div>
-          <div class="cover-col">
-            <div class="cover-cap">Сгенерированная</div>
-            {#if genCoverUri}
-              <img class="cover-img" src={genCoverUri} alt="сгенерированная обложка" />
-            {:else}
-              <div class="cover-none">нажмите «Сгенерировать»</div>
-            {/if}
-          </div>
-        </div>
-      </section>
-    {:else}
-    <section class="findings">
-      {#if shown.length === 0}
-        <div class="none">Нет правок{filterRule ? " по этому правилу" : ""}.</div>
-      {:else}
-        <div class="findings-head">
-          Показано {shownCapped.length} из {shown.length}
-          {#if result.truncated && !filterRule}(всего {result.total}, список усечён){/if}
-          {#if filterRule && selectedRuleCount > shown.length}(показаны первые {shown.length} из {selectedRuleCount}){/if}
-        </div>
-        <ul class="flist">
-          {#each shownCapped as f}
-            <li>
-              <span class="badge">{f.ruleId}</span>
-              {#if f.section}<span class="sec">#{f.section}</span>{/if}
-              {#if ctxParts(f.context).mid}
-                <code class="ctx">{ctxParts(f.context).pre}<mark>{ctxParts(f.context).mid}</mark>{ctxParts(f.context).post}</code>
-              {/if}
-              <span class="diff"><del>{f.before}</del><span class="arrow">→</span><ins>{f.after}</ins></span>
-            </li>
-          {/each}
-        </ul>
-      {/if}
-    </section>
-    {/if}
-  </main>
+      </main>
+    </div>
+  </div>
 {/if}
+
+{#if paletteOpen}
+  <CommandPalette
+    commands={palFiltered}
+    activeId={palActiveId}
+    query={paletteQuery}
+    onQuery={onPaletteQuery}
+    onRun={runCommand}
+    onClose={() => (paletteOpen = false)}
+  />
+{/if}
+
+{#if helpOpen}
+  <HelpOverlay onClose={() => (helpOpen = false)} />
+{/if}
+
+<Toasts />
+
+<div class="drop-overlay">
+  <div class="drop-card">
+    <div class="glyph"><Icon name="book" size={28} /></div>
+    <b>Отпустите, чтобы открыть книгу</b>
+    <span>Поддерживаются .fb2 и .epub</span>
+  </div>
+</div>
+
+<div id="tip" class="tip" role="tooltip" use:tipLayer></div>
 
 <style>
-  :global(html, body) {
-    margin: 0;
-    height: 100%;
-    background: #1b2735;
-    color: #e8edf2;
-    font-family: "Nunito", -apple-system, Segoe UI, Roboto, sans-serif;
-    font-size: 14px;
-  }
-  :global(#app) {
-    height: 100vh;
-    display: flex;
-    flex-direction: column;
-  }
-
-  header {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 10px 14px;
-    background: #15202b;
-    border-bottom: 1px solid #2c3a48;
-  }
-  .toolbar {
+  .shell { display: grid; grid-template-columns: 212px 1fr; height: 100vh; }
+  .workspace-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); }
+  .topbar {
     display: flex;
     align-items: center;
-    gap: 10px;
-  }
-  .brand {
-    font-weight: 800;
-    letter-spacing: 0.5px;
-    color: #6cc6ff;
-  }
-  .brand .ver {
-    font-weight: 400;
-    font-size: 0.75em;
-    color: #9fb3c8;
-  }
-  header .file {
-    color: #9fb3c8;
-    font-style: italic;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .spacer {
-    flex: 1;
-  }
-  button {
-    background: #2b3a4a;
-    color: #e8edf2;
-    border: 1px solid #3a4d60;
-    border-radius: 6px;
-    padding: 6px 12px;
-    cursor: pointer;
-  }
-  button:hover:not(:disabled) {
-    background: #34465a;
-  }
-  button:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-  .status {
-    color: #9fb3c8;
-  }
-  .status.ok {
-    color: #7fd18c;
-  }
-  .status.err {
-    color: #ff8b8b;
-  }
-
-  .empty {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: #9fb3c8;
-    text-align: center;
-    line-height: 1.7;
-  }
-
-  .meta {
-    display: flex;
-    gap: 22px;
-    flex-wrap: wrap;
-    padding: 10px 14px;
-    background: #1e2c3a;
-    border-bottom: 1px solid #2c3a48;
-  }
-  .meta .k {
-    color: #7c93a8;
-    margin-right: 6px;
-    font-size: 12px;
-    text-transform: uppercase;
-  }
-
-  .warnings {
-    padding: 8px 14px;
-    border-bottom: 1px solid #2c3a48;
-    background: #18242f;
-    font-size: 13px;
-  }
-  .warnings summary {
-    cursor: pointer;
-    color: #d8b46a;
-  }
-  .warnings ul {
-    margin: 6px 0 0;
-    padding-left: 18px;
-    color: #c8d4de;
-  }
-
-  main {
-    flex: 1;
-    display: flex;
-    min-height: 0;
-  }
-  aside {
-    width: 340px;
-    border-right: 1px solid #2c3a48;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-  }
-  .aside-head {
-    padding: 10px 14px;
-    color: #7c93a8;
-    text-transform: uppercase;
-    font-size: 12px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-  .link {
-    background: none;
-    border: none;
-    color: #6cc6ff;
-    cursor: pointer;
-    padding: 0;
-    text-transform: none;
-  }
-  .all-rules {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    cursor: pointer;
-    user-select: none;
-  }
-  .all-rules input {
-    margin: 0;
-    cursor: pointer;
-  }
-  .rules-count {
-    color: #7c93a8;
-    font-size: 12px;
-    text-transform: none;
-  }
-  .legend {
-    padding: 0 14px 8px;
-    color: #7c93a8;
-    font-size: 12px;
-  }
-  ul.rules {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    overflow: auto;
-  }
-  ul.rules li {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 14px;
-    border-bottom: 1px solid #243341;
-  }
-  ul.rules li.active {
-    background: #243646;
-  }
-  ul.rules li.zero {
-    opacity: 0.45;
-  }
-  .lvl {
-    font-weight: 700;
-    width: 18px;
-    text-align: center;
-    border-radius: 4px;
-    font-size: 12px;
-  }
-  .lvl-A {
-    background: #1f4d2e;
-    color: #8be0a0;
-  }
-  .lvl-B {
-    background: #5a4a1e;
-    color: #e6c879;
-  }
-  .rname {
-    flex: 1;
-    text-align: left;
-    background: none;
-    border: none;
-    color: #e8edf2;
-    cursor: pointer;
-    padding: 0;
-  }
-  .rname:hover {
-    color: #6cc6ff;
-  }
-  .cnt {
-    color: #9fb3c8;
-    font-variant-numeric: tabular-nums;
-  }
-
-  section.findings {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-  }
-  .findings-head,
-  .none {
-    padding: 10px 14px;
-    color: #7c93a8;
-  }
-  ul.flist {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    overflow: auto;
-  }
-  ul.flist li {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 6px 14px;
-    border-bottom: 1px solid #243341;
-    flex-wrap: wrap;
-  }
-  .badge {
-    background: #2b3a4a;
-    color: #9fd0ff;
-    border-radius: 4px;
-    padding: 1px 6px;
-    font-size: 12px;
-  }
-  .sec {
-    color: #7c93a8;
-    font-size: 12px;
-  }
-  code.ctx {
-    background: #11191f;
-    border-radius: 4px;
-    padding: 2px 6px;
-    white-space: pre-wrap;
-  }
-  mark {
-    background: #4a3a12;
-    color: #ffd479;
-    border-radius: 2px;
-  }
-  .diff {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-  del {
-    color: #ff9a9a;
-    text-decoration: line-through;
-    white-space: pre;
-  }
-  ins {
-    color: #8be0a0;
-    text-decoration: none;
-    white-space: pre;
-  }
-  .arrow {
-    color: #7c93a8;
-  }
-
-  .tabs {
-    display: flex;
-    gap: 4px;
-  }
-  .tab-active {
-    background: #34465a;
-    border-color: #6cc6ff;
-    color: #cfe8ff;
-  }
-
-  .preview-wrap {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-  }
-  .preview-bar {
-    padding: 8px 14px;
-    border-bottom: 1px solid #2c3a48;
-    flex-wrap: wrap;
-  }
-  .page-indicator {
-    color: #9fb3c8;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-  }
-  .page-input {
-    width: 52px;
-    background: #1b2735;
-    color: #e8edf2;
-    border: 1px solid #3a4d60;
-    border-radius: 6px;
-    padding: 4px 6px;
-    font: inherit;
-  }
-  .page-title {
-    color: #6cc6ff;
-    font-style: italic;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 30vw;
-  }
-  .preview-toc {
-    flex: 1;
-    overflow: auto;
-    min-height: 0;
-    background: #11191f;
-    padding: 6px 0;
-  }
-  ul.toc-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  ul.toc-list li {
-    border-bottom: 1px solid #243341;
-  }
-  .toc-item {
-    display: block;
-    width: 100%;
-    background: none;
-    border: none;
-    color: #dfe7ee;
-    font: inherit;
-    text-align: left;
-    padding: 10px 14px;
-    cursor: pointer;
-  }
-  .toc-item:hover {
-    background: #1e2c3a;
-    color: #9fd0ff;
-  }
-
-  section.preview {
-    flex: 1;
-    overflow: auto;
-    padding: 18px 9%;
-    background: #11191f;
-    line-height: 1.65;
-    color: #dfe7ee;
-  }
-  section.preview :global(p) {
-    margin: 0 0 0.15em;
-    text-indent: 1.4em;
-    text-align: justify;
-  }
-  section.preview :global(h1),
-  section.preview :global(h2),
-  section.preview :global(h3),
-  section.preview :global(h4) {
-    text-align: center;
-    text-indent: 0;
-    color: #9fd0ff;
-  }
-  section.preview :global(.v) {
-    text-indent: 0;
-    text-align: left;
-  }
-  section.preview :global(.el) {
-    height: 0.9em;
-  }
-  section.preview :global(blockquote) {
-    margin: 1em 2em;
-    color: #c4d2df;
-    font-style: italic;
-  }
-  section.preview :global(.author) {
-    text-align: right;
-    text-indent: 0;
-    font-style: italic;
-  }
-  section.preview :global(.sub) {
-    text-align: center;
-    text-indent: 0;
-    font-weight: bold;
-  }
-  section.meta-tab {
-    flex: 1;
-    overflow: auto;
-    min-height: 0;
-    background: #11191f;
-    padding: 16px;
-  }
-  .meta-hint {
-    color: #9fb3c8;
-    margin-bottom: 14px;
-    line-height: 1.5;
-  }
-  .meta-tab .apply-toggle {
-    margin-bottom: 14px;
-  }
-  .form {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px 18px;
-    max-width: 900px;
-  }
-  .form label {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-  .form label.wide {
-    grid-column: 1 / -1;
-  }
-  .form label span {
-    color: #7c93a8;
-    font-size: 12px;
-    text-transform: uppercase;
-  }
-  .form input,
-  .form textarea {
-    background: #1b2735;
-    color: #e8edf2;
-    border: 1px solid #3a4d60;
-    border-radius: 6px;
-    padding: 7px 10px;
-    font: inherit;
-    resize: vertical;
-  }
-  .form input:focus,
-  .form textarea:focus {
-    outline: none;
-    border-color: #6cc6ff;
-  }
-  .form .row {
-    display: flex;
-    gap: 8px;
-  }
-  .form .row input {
-    flex: 1;
-  }
-  button.small {
-    padding: 4px 10px;
-    font-size: 12px;
-    white-space: nowrap;
-  }
-
-  section.cover-tab {
-    flex: 1;
-    overflow: auto;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    background: #11191f;
-  }
-  .cover-bar {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-    padding: 12px 16px;
-    border-bottom: 1px solid #243341;
-  }
-  .cover-hint {
-    color: #9fb3c8;
-  }
-  .cover-hint .ok {
-    color: #7fd18c;
-  }
-  .cover-note {
-    padding: 0 16px 4px;
-    color: #7c93a8;
-    font-size: 12px;
-  }
-  .apply-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    color: #cfe8ff;
-    cursor: pointer;
-    user-select: none;
-  }
-  .cover-warn {
-    margin: 14px 16px;
-    padding: 12px 14px;
-    background: #2a2113;
-    border: 1px solid #5a4a1e;
-    border-radius: 6px;
-    color: #e6c879;
-    line-height: 1.6;
-  }
-  .cover-warn code {
-    color: #ffd479;
-  }
-  .cover-cols {
-    display: flex;
-    gap: 28px;
-    padding: 20px 16px;
-    justify-content: center;
-    flex-wrap: wrap;
-  }
-  .cover-col {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-  }
-  .cover-cap {
-    color: #7c93a8;
-    text-transform: uppercase;
-    font-size: 12px;
-  }
-  .cover-img {
-    width: 280px;
-    max-width: 40vw;
-    border-radius: 6px;
-    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
-    background: #1b2735;
-  }
-  .cover-none {
-    width: 280px;
-    max-width: 40vw;
-    aspect-ratio: 5 / 8;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 1px dashed #3a4d60;
-    border-radius: 6px;
-    color: #7c93a8;
-    text-align: center;
-    padding: 0 10px;
-  }
+    gap: 14px;
+    padding: 13px 24px;
+    border-bottom: 1px solid var(--border);
+    flex: none;
+  }
+  .topbar-title { min-width: 0; }
+  .topbar h1 { font-size: 19px; margin: 0; letter-spacing: -.015em; font-weight: 700; }
+  .topbar-sub { color: var(--muted); font-size: 12.5px; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .topbar-actions { margin-left: auto; display: flex; gap: 8px; align-items: center; flex: none; }
+  .status { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+  .content { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 </style>

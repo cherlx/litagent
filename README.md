@@ -24,6 +24,26 @@
 
 ---
 
+## ✨ Что нового в v1.4.0
+
+- **Новый интерфейс «Бумага».** Светлая тема по умолчанию, тёмная и «как в
+  системе» — переключателем внизу левой панели, выбор запоминается. Слева —
+  рейл с карточкой книги и четырьмя разделами: «Правки», «Превью», «Обложка»,
+  «Метаданные». Колонка правил показывается только в «Правках» и больше не
+  занимает место на остальных экранах.
+- **Быстрый доступ с клавиатуры.** `Ctrl+K` — палитра команд (открыть, собрать,
+  проверить, разделы, тема), `1–4` — разделы, `Ctrl+O` — открыть книгу,
+  `Ctrl+E` — собрать EPUB, `/` — поиск по правилам, `?` — шпаргалка.
+- **Перетаскивание файла.** `.fb2` или `.epub` можно бросить в окно — книга
+  откроется (тот же путь загрузки, что и через диалог).
+- **Подсказки у всех кнопок.** Наведите мышь или поставьте фокус с клавиатуры —
+  появится пояснение, что делает кнопка или переключатель.
+- **Превью как страница книги.** Оглавление всегда слева, глава целиком — на
+  «бумажной» странице с серифным шрифтом; «Пред./След.» и ввод номера работают
+  как раньше.
+
+---
+
 ## ✨ Что нового в v1.3.1
 
 - **Enhanced Editions: настоящие заголовки и рабочее оглавление.** Заголовки глав
@@ -205,18 +225,20 @@ Calibre — большой комбайн-библиотека. litagent — у�
 
 ## Как пользоваться
 
-1. Запустите `litagent.exe` и нажмите **«Открыть FB2/EPUB…»**.
-2. Книга разбирается, под шапкой появляется сводка (название, автор, язык, число глав, количество найденных правок). Дальше работайте по вкладкам (см. таблицу ниже).
+1. Запустите `litagent.exe` и нажмите **«Открыть FB2/EPUB…»** (или перетащите файл в окно).
+2. Книга разбирается, слева появляется карточка с названием, автором, языком, числом глав и правок. Разделы переключаются в левой панели, клавишами `1–4` или через `Ctrl+K` (см. таблицу ниже).
 3. Когда результат устраивает — нажмите **«Собрать EPUB…»** и выберите, куда сохранить.
 
-| Вкладка | Что делает |
+| Раздел | Что делает |
 |---|---|
-| **Правки** | Список всех найденных правок, сгруппированный по правилам, с диффом «было → стало». Слева — правила со счётчиками и галочками: верхняя галка включает или выключает **все правки сразу**, галка у правила откатывает только его. Клик по названию правила фильтрует список. |
-| **Превью** | Оглавление книги: клик по главе открывает её целиком, без дробления на части. Есть переход по номеру страницы и «‹ Пред. / След. ›». |
+| **Правки** | Список всех найденных правок, сгруппированный по правилам, с диффом «было → стало». Слева — правила со счётчиками и галочками: верхняя галка включает или выключает **все правки сразу**, галка у правила откатывает только его. Клик по названию правила фильтрует список, `/` — поиск по названиям правил. |
+| **Превью** | Оглавление слева, глава целиком — на странице справа. Есть переход по номеру страницы и «‹ Пред. / След. ›». |
 | **Обложка** | Генерация обложки из шаблонов (см. ниже). |
 | **Метаданные** | Редактирование названия, авторов, переводчиков, языка, издателя, серии, даты, ISBN, ключевых слов и аннотации. Изменения применяются при сборке. Кнопка «убрать теги» чистит `[мусор]` из названия. |
 
-> Можно открыть другую книгу в любой момент — активная вкладка сразу перезагрузится под неё.
+Горячие клавиши: `Ctrl+O` — открыть, `Ctrl+E` — собрать EPUB, `Ctrl+K` — палитра команд, `1–4` — разделы, `/` — поиск по правилам, `?` — шпаргалка, `Esc` — закрыть палитру или шпаргалку. Кнопка «?» внизу левой панели открывает ту же шпаргалку, подсказки у кнопок появляются при наведении или фокусе.
+
+> Можно открыть другую книгу в любой момент (кнопка с папкой в шапке, `Ctrl+O` или палитра `Ctrl+K`) — открытый раздел сразу перезагрузится под неё.
 
 ### Обложки
 
@@ -313,6 +335,8 @@ Runtime собирается из JDK через `jlink` и не хранитс�
 **litagent** turns FB2 and EPUB books into clean **EPUB 3.3** files without embedded CSS or fonts, so the reader (KOReader, Kindle, PocketBook, …) applies its own typography. It edits EPUB metadata and covers and fixes typography along the way. Portable, offline desktop app for Windows (Go core + Svelte UI, built with [Wails](https://wails.io)) — no cloud, no install, no signup.
 
 Why: FB2 is the dominant Russian-language e-book format, but most readers do not open it while all of them open EPUB. FB2 files — especially OCR'd ones — carry typographic noise (double spaces, hyphens instead of dashes, straight quotes, broken hyphenation). litagent cleans the text and builds a tidy EPUB 3.3 with valid navigation, `epub:type` footnotes, semantic markup and no stylesheet, plus an optional generated cover. Every edit is grouped by rule and can be toggled off individually or all at once — nothing is applied blindly. The preview opens on the table of contents and shows every chapter in full, and the result can be checked and repaired with the bundled official EPUBCheck 5.3.0: the "Fix (rebuild)" button re-builds the file from scratch next to the original as `<name>.litagent-fixed.epub` and re-checks it.
+
+**UI (v1.4):** a light-first "paper" theme with dark/system options, a left rail that shows the rules panel only inside the Edits section, tooltips on every control, drag & drop, a `Ctrl+K` command palette and keyboard shortcuts (`1–4` sections, `Ctrl+O` open, `Ctrl+E` export, `/` rule search, `?` help).
 
 **Note:** input formats are **FB2 and EPUB**. The typography engine detects the book language and applies Russian or English rules (or only common safe rules for other languages). Additional input formats (TXT/DOCX) are on the roadmap but not yet implemented. DRM-protected EPUBs are not supported.
 
