@@ -17,6 +17,11 @@ type Options struct {
 	// SplitThresholdBytes splits an over-large chapter file into several
 	// documents. Zero means use the default.
 	SplitThresholdBytes int
+
+	// Version is written into the package metadata as
+	// <meta name="litagent:processed" content="<Version>;<YYYY-MM-DD>"/> so a
+	// library can tell which EPUBs went through litagent. Empty means "dev".
+	Version string
 }
 
 type builder struct {

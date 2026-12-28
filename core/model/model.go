@@ -31,6 +31,11 @@ type Metadata struct {
 	Year         string
 	ISBN         string
 	OriginalName string
+
+	// ProcessedBy is the litagent stamp from EPUB package metadata
+	// (meta name="litagent:processed"): "<version>;<YYYY-MM-DD>". Empty for
+	// foreign files and for models that were not parsed from an EPUB.
+	ProcessedBy string
 }
 
 // Person is an author or translator with split name parts (for file-as sorting).

@@ -154,6 +154,13 @@ func (b *builder) renderOPF(pl *plan) string {
 	if pl.coverImg != "" {
 		w.WriteString(`    <meta name="cover" content="` + escAttr(coverManifestID) + `"/>` + "\n")
 	}
+	// Legacy name/content meta (same form as calibre:series): marks the file as
+	// built by litagent so the library can show "обработано" and the version.
+	ver := b.opts.Version
+	if ver == "" {
+		ver = "dev"
+	}
+	w.WriteString(`    <meta name="litagent:processed" content="` + escAttr(ver) + ";" + time.Now().UTC().Format("2006-01-02") + `"/>` + "\n")
 	w.WriteString(`    <meta property="dcterms:modified">` + time.Now().UTC().Format("2006-01-02T15:04:05Z") + "</meta>\n")
 	w.WriteString("  </metadata>\n")
 

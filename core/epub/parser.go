@@ -215,6 +215,7 @@ type OPF struct {
 		CoverID      string           `xml:"-"`
 		SeriesName   string           `xml:"-"`
 		SeriesIndex  string           `xml:"-"`
+		ProcessedBy  string           `xml:"-"`
 		Creators     []string         `xml:"creator"`
 		Contributors []opfContributor `xml:"contributor"`
 		Identifiers  []opfIdentifier  `xml:"identifier"`
@@ -298,6 +299,7 @@ func parseOPF(zr *zip.Reader, opfPath string) (*OPF, error) {
 			opf.Metadata.CoverID = metaValue(opf.Metadata.Metas, "cover")
 			opf.Metadata.SeriesName = metaValue(opf.Metadata.Metas, "calibre:series")
 			opf.Metadata.SeriesIndex = metaValue(opf.Metadata.Metas, "calibre:series_index")
+			opf.Metadata.ProcessedBy = metaValue(opf.Metadata.Metas, "litagent:processed")
 
 			return &opf, nil
 		}
@@ -311,6 +313,7 @@ func applyMetadata(m *model.Metadata, opf *OPF) {
 	m.Lang = strings.TrimSpace(opf.Metadata.Language)
 	m.Publisher = strings.TrimSpace(opf.Metadata.Publisher)
 	m.Date = strings.TrimSpace(opf.Metadata.Date)
+	m.ProcessedBy = strings.TrimSpace(opf.Metadata.ProcessedBy)
 	m.ISBN = pickISBN(opf)
 	m.DocID = pickDocID(opf)
 	for _, s := range opf.Metadata.Subjects {

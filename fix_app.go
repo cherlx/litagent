@@ -66,7 +66,7 @@ func (a *App) fixEPUB(path, out string) (*FixEPUBResult, error) {
 	warnings := lintMessages(book)
 
 	var buf bytes.Buffer
-	if err := epub.Build(book, epub.Options{}, &buf); err != nil {
+	if err := epub.Build(book, epub.Options{Version: version}, &buf); err != nil {
 		return nil, fmt.Errorf("сборка EPUB: %w", err)
 	}
 	if err := selfCheck(book, buf.Bytes()); err != nil {

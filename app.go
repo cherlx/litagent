@@ -239,7 +239,7 @@ func (a *App) Export() (string, error) {
 	exportBook := a.prepareExportBook(book)
 
 	var buf bytes.Buffer
-	if err := epub.Build(exportBook, epub.Options{}, &buf); err != nil {
+	if err := epub.Build(exportBook, epub.Options{Version: version}, &buf); err != nil {
 		return "", fmt.Errorf("сборка EPUB: %w", err)
 	}
 	if err := selfCheck(exportBook, buf.Bytes()); err != nil {
