@@ -15,6 +15,11 @@ const defaultSplitThreshold = 256 * 1024
 // notesFile is the XHTML document holding the footnotes.
 const notesFile = "text/notes.xhtml"
 
+// untitledSectionLabel is the synthetic TOC label used for a section without a
+// title. It must not be mistaken for a real heading when the built EPUB is
+// parsed back (see applyNavTitle).
+const untitledSectionLabel = "Без названия"
+
 // docKind classifies a spine document for rendering.
 type docKind int
 
@@ -692,7 +697,7 @@ func sectionTitle(sec *model.Section) string {
 	if t := model.BlocksText(sec.Title); t != "" {
 		return t
 	}
-	return "Без названия"
+	return untitledSectionLabel
 }
 
 func epigraphSlices(blocks []model.Block) [][]model.Block {

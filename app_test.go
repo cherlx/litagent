@@ -280,6 +280,24 @@ func TestSelfCheckIgnoresEmptyParagraphsDroppedByBuilder(t *testing.T) {
 	}
 }
 
+func TestSelfCheckPassesOnUntitledSection(t *testing.T) {
+	// An FB2 section without a title gets the synthetic "Без названия" label
+	// in the EPUB TOC. Parsing the built EPUB back must not turn that label into
+	// a real title paragraph, or the self-check fails with one extra paragraph.
+	book := &model.Book{Bodies: []*model.Body{{Sections: []*model.Section{{
+		Content: []model.Block{
+			&model.Paragraph{Inlines: []model.Inline{&model.Text{Value: "Текст."}}},
+		},
+	}}}}}
+	var buf bytes.Buffer
+	if err := epub.Build(book, epub.Options{}, &buf); err != nil {
+		t.Fatalf("build: %v", err)
+	}
+	if err := selfCheck(book, buf.Bytes()); err != nil {
+		t.Errorf("self-check rejected an untitled section: %v", err)
+	}
+}
+
 func TestSelfCheckDetectsLostStructure(t *testing.T) {
 	book := &model.Book{Bodies: []*model.Body{{Sections: []*model.Section{
 		{Title: []model.Block{&model.Paragraph{Inlines: []model.Inline{&model.Text{Value: "Глава"}}}},

@@ -388,6 +388,44 @@ func TestParseRoundTrip(t *testing.T) {
 	}
 }
 
+// TestUntitledSectionKeepsNoPlaceholderTitle guards re-importing an EPUB built
+// from an untitled section: the synthetic "Без названия" TOC label must not
+// become a real title paragraph, otherwise re-export adds a heading and the
+// export self-check counts one extra paragraph.
+func TestUntitledSectionKeepsNoPlaceholderTitle(t *testing.T) {
+	book := &model.Book{
+		Bodies: []*model.Body{{Sections: []*model.Section{{
+			Content: []model.Block{
+				&model.Paragraph{Inlines: []model.Inline{&model.Text{Value: "Текст."}}},
+			},
+		}}}},
+	}
+	var first bytes.Buffer
+	if err := Build(book, Options{}, &first); err != nil {
+		t.Fatalf("first build: %v", err)
+	}
+	parsed, err := Parse(bytes.NewReader(first.Bytes()))
+	if err != nil {
+		t.Fatalf("re-parse: %v", err)
+	}
+	if len(parsed.Bodies) != 1 || len(parsed.Bodies[0].Sections) != 1 {
+		t.Fatalf("sections = %+v", parsed.Bodies)
+	}
+	sec := parsed.Bodies[0].Sections[0]
+	if len(sec.Title) != 0 {
+		t.Errorf("untitled section gained a title: %q", plainBlocks(sec.Title))
+	}
+	if got := len(sec.Content); got != 1 {
+		t.Errorf("content blocks = %d, want 1", got)
+	}
+	files := readEPUB(t, parsed)
+	for name, content := range files {
+		if strings.HasPrefix(name, "OEBPS/text/chap_") && strings.Contains(content, ">Без названия</h") {
+			t.Errorf("placeholder title rendered into %s:\n%s", name, content)
+		}
+	}
+}
+
 func keys(m map[string]string) []string {
 	out := make([]string, 0, len(m))
 	for k := range m {

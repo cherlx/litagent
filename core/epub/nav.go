@@ -96,7 +96,9 @@ func resolveNavTarget(baseFile, href string) (string, bool) {
 // label (plain-text heading) is removed so the title is not duplicated.
 func applyNavTitle(sections []*model.Section, label string) {
 	label = strings.Join(strings.Fields(label), " ")
-	if label == "" {
+	// The builder fills an untitled section's TOC label with a placeholder;
+	// parsing it back must not turn that placeholder into a real heading.
+	if label == "" || label == untitledSectionLabel {
 		return
 	}
 	for _, s := range sections {
