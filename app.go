@@ -206,6 +206,27 @@ func (a *App) Reload(enabled []string) (*LoadResult, error) {
 	return a.run(enabled)
 }
 
+// exportFilename builds the default "date-author-title.epub" name offered in
+// the save dialog: the local conversion date (YYYY-MM-DD), the first author and
+// the title from the effective metadata. Bracketed tags are stripped, illegal
+// file-name characters are replaced, empty parts are skipped; an empty title
+// falls back to the source file name, and "книга" is the last resort.
+func exportFilename(title, author, fallback string, now time.Time) string {
+	parts := []string{now.Format("2006-01-02")}
+	if a := sanitizeFilename(cleanMetaTitle(author)); a != "" {
+		parts = append(parts, a)
+	}
+	t := sanitizeFilename(cleanMetaTitle(title))
+	if t == "" {
+		t = sanitizeFilename(fallback)
+	}
+	if t == "" {
+		t = "книга"
+	}
+	parts = append(parts, t)
+	return strings.Join(parts, "-") + ".epub"
+}
+
 // Export writes the corrected book to an EPUB chosen via a save dialog.
 func (a *App) Export() (string, error) {
 	a.mu.Lock()
@@ -215,14 +236,11 @@ func (a *App) Export() (string, error) {
 	if book == nil {
 		return "", fmt.Errorf("нет открытой книги")
 	}
-	// Default file name = the book title from metadata (edited + tags stripped),
-	// falling back to the FB2 file name when the title is empty.
-	title, _ := a.effectiveTitleAuthor(book)
-	name := sanitizeFilename(cleanMetaTitle(title))
-	if name == "" {
-		name = strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
-	}
-	def := name + ".epub"
+	// Default file name in the save dialog: date-author-title.epub from the
+	// effective metadata; the user can still rename it in the dialog.
+	title, author := a.effectiveTitleAuthor(book)
+	fallback := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+	def := exportFilename(title, author, fallback, time.Now())
 	out, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
 		Title:           "Сохранить EPUB",
 		DefaultFilename: def,

@@ -24,6 +24,17 @@
 
 ---
 
+## ✨ Что нового в v1.6.0
+
+- **Понятное имя файла при сохранении EPUB.** В диалоге «Собрать EPUB…» файл по
+  умолчанию называется `ГГГГ-ММ-ДД-Автор-Название.epub`: дата конвертации,
+  первый автор и название берутся из текущих метаданных (с учётом правок на
+  вкладке «Метаданные», теги вроде `[litres]` снимаются). Пустые части
+  опускаются, итоговое имя можно изменить в диалоге. На отображение книги в
+  Kindle это не влияет — там название и автор берутся из метаданных EPUB.
+
+---
+
 ## ✨ Что нового в v1.5.0
 
 - **В «Правках» видно, как фрагмент выглядит после исправления.** Под исходным
@@ -237,7 +248,7 @@ Calibre — большой комбайн-библиотека. litagent — у�
 
 1. Запустите `litagent.exe` и нажмите **«Открыть FB2/EPUB…»** (или перетащите файл в окно).
 2. Книга разбирается, слева появляется карточка с названием, автором, языком, числом глав и правок. Разделы переключаются в левой панели, клавишами `1–4` или через `Ctrl+K` (см. таблицу ниже).
-3. Когда результат устраивает — нажмите **«Собрать EPUB…»** и выберите, куда сохранить.
+3. Когда результат устраивает — нажмите **«Собрать EPUB…»** и выберите, куда сохранить (имя по умолчанию — `ГГГГ-ММ-ДД-Автор-Название.epub` из текущих метаданных, его можно изменить в диалоге).
 
 | Раздел | Что делает |
 |---|---|
@@ -349,6 +360,8 @@ Why: FB2 is the dominant Russian-language e-book format, but most readers do not
 **UI (v1.4):** a light-first "paper" theme with dark/system options, a left rail that shows the rules panel only inside the Edits section, tooltips on every control, drag & drop, a `Ctrl+K` command palette and keyboard shortcuts (`1–4` sections, `Ctrl+O` open, `Ctrl+E` export, `/` rule search, `?` help).
 
 **Findings (v1.5):** every edit in the Edits section shows both the original and the corrected (green) snippet with a wider context window (±28 characters) plus the exact before → after chip.
+
+**Export name (v1.6):** the save dialog suggests `YYYY-MM-DD-Author-Title.epub` built from the current metadata (the final name is editable in the dialog). The file name is only for the file on disk — Kindle shows the title and author from the EPUB metadata.
 
 **Note:** input formats are **FB2 and EPUB**. The typography engine detects the book language and applies Russian or English rules (or only common safe rules for other languages). Additional input formats (TXT/DOCX) are on the roadmap but not yet implemented. DRM-protected EPUBs are not supported.
 
