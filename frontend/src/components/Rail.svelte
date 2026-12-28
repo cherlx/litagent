@@ -13,9 +13,14 @@
   export let total: number;
   export let view: View;
   export let theme: Theme;
+  export let processed = "";
   export let onView: (v: View) => void;
   export let onTheme: (t: Theme) => void;
   export let onHelp: () => void;
+  export let onBack: () => void;
+
+  $: processedVer = processed ? processed.split(";")[0] : "";
+  $: processedDate = processed && processed.includes(";") ? processed.split(";")[1] : "";
 
   const items: { view: View; icon: string; label: string; tip: string }[] = [
     {
@@ -36,6 +41,10 @@
     {#if version}<span class="ver">{version}</span>{/if}
   </div>
 
+  <button type="button" class="back-lib" use:tip={"Вернуться в библиотеку (срез, поиск и сортировка сохранятся)"} on:click={onBack}>
+    <Icon name="chev-left" size={15} />Библиотека
+  </button>
+
   <div class="book-card">
     <div class="bt">{title}</div>
     <div class="ba">{author}</div>
@@ -43,6 +52,11 @@
       {#if lang}<span class="chip accent">{lang}</span>{/if}
       <span class="chip">глав {chapters}</span>
       <span class="chip">правок {total}</span>
+      {#if processed}
+        <span class="chip ok" use:tip={`Обработано в litagent ${processedVer}${processedDate ? " · " + processedDate : ""}`}>
+          <Icon name="check" size={11} /> litagent {processedVer}
+        </span>
+      {/if}
     </div>
   </div>
 

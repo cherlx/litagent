@@ -95,6 +95,31 @@ func TestNbspInit(t *testing.T) {
 	}
 }
 
+// A second pass over already corrected text must not report the same edits
+// again: re-opening a processed EPUB runs the rules over their own output.
+func TestNbspRulesIdempotent(t *testing.T) {
+	cases := []struct{ lang, in string }{
+		{LangRU, "А. С. Пушкин и т. д. — 5 % в лесу"},
+		{LangEN, "Mr. Smith met Dr. Jones at 5 % off."},
+	}
+	for _, c := range cases {
+		enabled := map[string]bool{}
+		for _, id := range DefaultApplyIDsFor(c.lang) {
+			enabled[id] = true
+		}
+		apply := func(id string) bool { return enabled[id] }
+		book := bookWithLang(c.lang, c.in)
+		if fs := NewEngineForLang(c.lang, apply).Run(book); len(fs) == 0 {
+			t.Fatalf("%s: raw text produced no findings", c.in)
+		}
+		text := book.Bodies[0].Sections[0].Content[0].(*model.Paragraph).Inlines[0].(*model.Text).Value
+		book2 := bookWithLang(c.lang, text)
+		if fs := NewEngineForLang(c.lang, apply).Run(book2); len(fs) != 0 {
+			t.Errorf("%s: second pass over %q reported %d findings: %+v", c.in, text, len(fs), fs)
+		}
+	}
+}
+
 func TestApostrophe(t *testing.T) {
 	got, _ := runPara("д'Артаньян")
 	if got != "д’Артаньян" {

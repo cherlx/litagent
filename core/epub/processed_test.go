@@ -51,3 +51,26 @@ func TestLitagentStampDefaultVersion(t *testing.T) {
 		t.Errorf("opf missing dev stamp:\n%s", files["OEBPS/content.opf"])
 	}
 }
+
+// A nbsp in the text must survive Build → Parse: the builder writes U+00A0 and
+// the parser must not collapse it into a plain space. Otherwise the nbsp rules
+// fire again on a processed EPUB and the editor shows phantom edits.
+func TestNbspPreservedOnReopen(t *testing.T) {
+	book := &model.Book{
+		Meta: model.Metadata{Title: "Книга", Lang: "ru"},
+		Bodies: []*model.Body{{Sections: []*model.Section{{
+			ID: "ch1",
+			Content: []model.Block{&model.Paragraph{Inlines: []model.Inline{
+				&model.Text{Value: "в\u00a0лесу  и  к\u00a0дому"},
+			}}},
+		}}}},
+	}
+	files := readEPUB(t, book)
+	if chap := files["OEBPS/text/chap_0001.xhtml"]; !strings.Contains(chap, "в\u00a0лесу") {
+		t.Fatalf("builder lost nbsp:\n%s", chap)
+	}
+	parsed := parseTestEPUB(t, files)
+	if got, want := plainBlocks(parsed.Bodies[0].Sections[0].Content), "в\u00a0лесу и к\u00a0дому"; got != want {
+		t.Errorf("reopened text = %q, want %q", got, want)
+	}
+}

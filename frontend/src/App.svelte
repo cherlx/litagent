@@ -22,7 +22,7 @@
   import type { main } from "../wailsjs/go/models";
   import { EventsOff, EventsOn, OnFileDrop, OnFileDropOff } from "../wailsjs/runtime/runtime";
   import Icon from "./lib/Icon.svelte";
-  import EmptyState from "./components/EmptyState.svelte";
+  import LibraryView from "./components/LibraryView.svelte";
   import Rail from "./components/Rail.svelte";
   import FindingsView from "./components/FindingsView.svelte";
   import PreviewView from "./components/PreviewView.svelte";
@@ -39,6 +39,9 @@
   import type { CheckReport, FixReport, PaletteCommand, View } from "./lib/types";
 
   let result: main.LoadResult | null = null;
+  let mode: "library" | "editor" = "library";
+  let libraryRef: LibraryView | null = null;
+  let libSelectedFb2 = 0;
   let enabled = new Set<string>();
   let loading = false;
   let errorMsg = "";
@@ -102,7 +105,7 @@
     : fixBusy
       ? "Идёт исправление…"
       : fixable
-        ? "Пересобрать книгу по правилам litagent: файл ляжет рядом как <имя>.litagent-fixed.epub, исходник не изменится"
+        ? "Пересобрать книгу по правилам litagent: EPUB из библиотеки перезаписывается в папке книги, внешний файл сохраняется рядом как <имя>.litagent-fixed.epub"
         : "EPUBCheck проблем не нашёл — пересобирать нечего";
 
   $: if (statusMsg) {
@@ -132,7 +135,8 @@
   $: cardAuthor = meta?.authors?.split("\n")[0]?.trim() || result?.meta.author || "—";
   $: cardLang = meta?.lang?.trim() || result?.meta.lang || "";
 
-  async function runEpubcheck() {
+  async function runEpubcheck(pathOverride: string | MouseEvent = "") {
+    const preset = typeof pathOverride === "string" ? pathOverride : "";
     checkError = "";
     check = null;
     fix = null;
@@ -141,7 +145,7 @@
     try {
       // CheckEPUB returns the chosen path at once; the report arrives as an
       // event so the window stays responsive during the run.
-      const path = await CheckEPUB("");
+      const path = await CheckEPUB(preset);
       if (!path) return; // cancelled
       lastCheckedPath = path;
       checkBusy = true;
@@ -151,8 +155,9 @@
     }
   }
 
-  // runFix rebuilds the checked file through the model (written next to it as
-  // <name>.litagent-fixed.epub) and re-checks it; results arrive as events.
+  // runFix rebuilds the checked file through the model (a library book is
+  // overwritten in place, any other file gets <name>.litagent-fixed.epub next
+  // to it) and re-checks it; results arrive as events.
   async function runFix() {
     if (!lastCheckedPath || !fixable || fixBusy || fix) return;
     fixError = "";
@@ -346,7 +351,10 @@
     statusMsg = "";
     try {
       const r = await Open();
-      if (r) await applyLoaded(r);
+      if (r) {
+        await applyLoaded(r);
+        mode = "editor";
+      }
     } catch (e) {
       errorMsg = String(e);
     } finally {
@@ -360,12 +368,45 @@
     statusMsg = "";
     try {
       const r = await OpenPath(path);
-      if (r) await applyLoaded(r);
+      if (r) {
+        await applyLoaded(r);
+        mode = "editor";
+      }
     } catch (e) {
       errorMsg = String(e);
     } finally {
       loading = false;
     }
+  }
+
+  async function openLibraryBook(path: string, action: "open" | "preview" | "check") {
+    if (loading) return;
+    loading = true;
+    errorMsg = "";
+    statusMsg = "";
+    try {
+      view = action === "preview" ? "preview" : "findings";
+      const r = await OpenPath(path);
+      if (r) {
+        await applyLoaded(r);
+        mode = "editor";
+        if (action === "check") await runEpubcheck(path);
+      }
+    } catch (e) {
+      errorMsg = String(e);
+    } finally {
+      loading = false;
+    }
+  }
+
+  function backToLibrary() {
+    paletteOpen = false;
+    helpOpen = false;
+    mode = "library";
+  }
+
+  function setLibSelectedFb2(n: number) {
+    libSelectedFb2 = n;
   }
 
   async function reload() {
@@ -448,8 +489,33 @@
   }
 
   /* ================= палитра команд ================= */
-  $: allCommands = [
-    { id: "open", title: result ? "Открыть другую книгу…" : "Открыть FB2/EPUB…", icon: "folder-open", hint: "Ctrl+O", enabled: !loading },
+  const themeCommands = [
+    { id: "theme:auto", title: "Тема: как в системе", icon: "monitor", hint: "", enabled: true },
+    { id: "theme:light", title: "Тема: светлая «Бумага»", icon: "sun", hint: "", enabled: true },
+    { id: "theme:dark", title: "Тема: тёмная", icon: "moon", hint: "", enabled: true },
+    { id: "help", title: "Горячие клавиши", icon: "help", hint: "?", enabled: true },
+  ];
+  const libraryCommands = [
+    { id: "lib:add-files", title: "Добавить файлы в библиотеку…", icon: "plus", hint: "", enabled: true },
+    { id: "lib:add-folder", title: "Добавить папку с книгами…", icon: "folder-plus", hint: "", enabled: true },
+    { id: "lib:rescan", title: "Обновить библиотеку", icon: "rotate", hint: "", enabled: true },
+    { id: "lib:view-grid", title: "Вид: обложками (сетка)", icon: "grid", hint: "", enabled: true },
+    { id: "lib:view-list", title: "Вид: списком", icon: "list", hint: "", enabled: true },
+    { id: "lib:slice:all", title: "Срез: Все книги", icon: "library", hint: "", enabled: true },
+    { id: "lib:slice:authors", title: "Срез: Авторы", icon: "users", hint: "", enabled: true },
+    { id: "lib:slice:series", title: "Срез: Серии", icon: "bookmark", hint: "", enabled: true },
+    { id: "lib:slice:storage", title: "Срез: Хранилище", icon: "folder", hint: "", enabled: true },
+    { id: "lib:slice:need-convert", title: "Срез: Нужна конвертация", icon: "convert", hint: "", enabled: true },
+    { id: "lib:slice:no-cover", title: "Срез: Без обложки", icon: "image", hint: "", enabled: true },
+    { id: "lib:slice:warned", title: "Срез: С замечаниями", icon: "alert", hint: "", enabled: true },
+    { id: "lib:slice:processed", title: "Срез: Обработано", icon: "check-circle", hint: "", enabled: true },
+    { id: "lib:slice:unprocessed", title: "Срез: Не обработано", icon: "x", hint: "", enabled: true },
+    { id: "lib:convert-selected", title: "Конвертировать выбранные в EPUB", icon: "convert", hint: "", enabled: libSelectedFb2 > 0 },
+    { id: "lib:open", title: "Открыть FB2/EPUB в редакторе…", icon: "folder-open", hint: "Ctrl+O", enabled: !loading },
+  ];
+  const editorCommands = [
+    { id: "back-lib", title: "← Библиотека", icon: "chev-left", hint: "", enabled: true },
+    { id: "open", title: "Открыть другую книгу…", icon: "folder-open", hint: "Ctrl+O", enabled: !loading },
     { id: "export", title: "Собрать EPUB…", icon: "save", hint: "Ctrl+E", enabled: !!result && !loading },
     { id: "check", title: "Проверить EPUB…", icon: "shield", hint: "", enabled: !checkBusy && !fixBusy },
     { id: "fix", title: "Исправить (пересобрать)", icon: "rotate", hint: "", enabled: fixable && !fix && !fixBusy },
@@ -457,11 +523,8 @@
     { id: "view:preview", title: "Раздел: Превью", icon: "eye", hint: "2", enabled: !!result },
     { id: "view:cover", title: "Раздел: Обложка", icon: "image", hint: "3", enabled: !!result },
     { id: "view:meta", title: "Раздел: Метаданные", icon: "doc", hint: "4", enabled: !!result },
-    { id: "theme:auto", title: "Тема: как в системе", icon: "monitor", hint: "", enabled: true },
-    { id: "theme:light", title: "Тема: светлая «Бумага»", icon: "sun", hint: "", enabled: true },
-    { id: "theme:dark", title: "Тема: тёмная", icon: "moon", hint: "", enabled: true },
-    { id: "help", title: "Горячие клавиши", icon: "help", hint: "?", enabled: true },
-  ] as PaletteCommand[];
+  ];
+  $: allCommands = (mode === "library" ? libraryCommands : editorCommands).concat(themeCommands) as PaletteCommand[];
   $: palQuery = paletteQuery.trim().toLowerCase();
   $: palFiltered = allCommands.filter((c) => !palQuery || c.title.toLowerCase().includes(palQuery));
   $: palActive = palFiltered.filter((c) => c.enabled);
@@ -491,7 +554,25 @@
 
   function runCommand(id: string) {
     paletteOpen = false;
-    if (id === "open") {
+    if (id === "back-lib") {
+      backToLibrary();
+    } else if (id === "lib:add-files") {
+      libraryRef?.addFiles();
+    } else if (id === "lib:add-folder") {
+      libraryRef?.addFolder();
+    } else if (id === "lib:rescan") {
+      libraryRef?.rescan();
+    } else if (id === "lib:view-grid") {
+      libraryRef?.setViewModeSpec("grid");
+    } else if (id === "lib:view-list") {
+      libraryRef?.setViewModeSpec("list");
+    } else if (id.startsWith("lib:slice:")) {
+      libraryRef?.setSliceSpec(id.slice("lib:slice:".length) as any);
+    } else if (id === "lib:convert-selected") {
+      libraryRef?.convertSelected();
+    } else if (id === "lib:open") {
+      openFile();
+    } else if (id === "open") {
       openFile();
     } else if (id === "export") {
       exportEpub();
@@ -553,7 +634,7 @@
     }
     if (ctrl && e.code === "KeyE") {
       e.preventDefault();
-      exportEpub();
+      if (mode === "editor") exportEpub();
       return;
     }
     if (isTyping(e.target)) return;
@@ -562,7 +643,7 @@
       helpOpen = true;
       return;
     }
-    if (!result) return;
+    if (mode !== "editor" || !result) return;
     if (key === "1" || key === "2" || key === "3" || key === "4") {
       setView((["findings", "preview", "cover", "meta"] as View[])[Number(key) - 1]);
       return;
@@ -599,14 +680,23 @@
     window.addEventListener("keydown", onKeydown);
 
     OnFileDrop(
-      (_x: number, _y: number, paths: string[]) => {
+      async (_x: number, _y: number, paths: string[]) => {
         if (!paths || paths.length === 0 || loading) return;
-        const p = paths.find((x) => /\.(fb2|epub)$/i.test(x));
-        if (!p) {
-          pushToast("Поддерживаются только .fb2 и .epub", "err");
+        if (mode === "library") {
+          libraryRef?.importPaths(paths);
           return;
         }
-        openDropped(p);
+        const folders = paths.filter((x) => !/\.(fb2|epub)$/i.test(x));
+        const file = paths.find((x) => /\.(fb2|epub)$/i.test(x));
+        if (folders.length) {
+          mode = "library";
+          libraryRef?.importPaths(folders);
+        }
+        if (file) {
+          await openDropped(file);
+        } else if (!folders.length) {
+          pushToast("Поддерживаются папки и файлы .fb2/.epub", "err");
+        }
       },
       true
     );
@@ -626,9 +716,19 @@
   });
 </script>
 
-{#if !result}
-  <EmptyState {loading} version={appVersion} {theme} onOpen={openFile} onTheme={setTheme} />
-{:else}
+<LibraryView
+  bind:this={libraryRef}
+  active={mode === "library"}
+  version={appVersion}
+  {theme}
+  modalOpen={paletteOpen || helpOpen}
+  onTheme={setTheme}
+  onHelp={() => (helpOpen = true)}
+  onOpenBook={openLibraryBook}
+  onSelectionChange={setLibSelectedFb2}
+/>
+
+{#if mode === "editor" && result}
   <div class="shell">
     <Rail
       version={appVersion}
@@ -637,11 +737,13 @@
       lang={cardLang}
       chapters={result.meta.sections}
       total={result.total}
+      processed={result.processed}
       {view}
       {theme}
       onView={setView}
       onTheme={setTheme}
       onHelp={() => (helpOpen = true)}
+      onBack={backToLibrary}
     />
 
     <div class="workspace-main">
@@ -760,16 +862,21 @@
 {/if}
 
 {#if helpOpen}
-  <HelpOverlay onClose={() => (helpOpen = false)} />
+  <HelpOverlay mode={mode} onClose={() => (helpOpen = false)} />
 {/if}
 
 <Toasts />
 
 <div class="drop-overlay">
   <div class="drop-card">
-    <div class="glyph"><Icon name="book" size={28} /></div>
-    <b>Отпустите, чтобы открыть книгу</b>
-    <span>Поддерживаются .fb2 и .epub</span>
+    <div class="glyph"><Icon name={mode === "library" ? "plus" : "book"} size={28} /></div>
+    {#if mode === "library"}
+      <b>Отпустите, чтобы добавить книги в библиотеку</b>
+      <span>Файлы и папки с .fb2 и .epub будут скопированы и разложены по авторам</span>
+    {:else}
+      <b>Отпустите, чтобы открыть книгу</b>
+      <span>Файл .fb2/.epub откроется в редакторе · папка будет импортирована в библиотеку</span>
+    {/if}
   </div>
 </div>
 

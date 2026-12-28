@@ -42,6 +42,62 @@ export function GetMetadata() {
   return window['go']['main']['App']['GetMetadata']();
 }
 
+export function LibraryChangeRoot() {
+  return window['go']['main']['App']['LibraryChangeRoot']();
+}
+
+export function LibraryConvert(arg1) {
+  return window['go']['main']['App']['LibraryConvert'](arg1);
+}
+
+export function LibraryConvertCancel() {
+  return window['go']['main']['App']['LibraryConvertCancel']();
+}
+
+export function LibraryCover(arg1) {
+  return window['go']['main']['App']['LibraryCover'](arg1);
+}
+
+export function LibraryImport(arg1) {
+  return window['go']['main']['App']['LibraryImport'](arg1);
+}
+
+export function LibraryImportCancel() {
+  return window['go']['main']['App']['LibraryImportCancel']();
+}
+
+export function LibraryPickFiles() {
+  return window['go']['main']['App']['LibraryPickFiles']();
+}
+
+export function LibraryPickImportFolder() {
+  return window['go']['main']['App']['LibraryPickImportFolder']();
+}
+
+export function LibraryRefresh() {
+  return window['go']['main']['App']['LibraryRefresh']();
+}
+
+export function LibraryRescan() {
+  return window['go']['main']['App']['LibraryRescan']();
+}
+
+export function LibraryReveal(arg1) {
+  return window['go']['main']['App']['LibraryReveal'](arg1);
+}
+
+export function LibraryScanCancel() {
+  return window['go']['main']['App']['LibraryScanCancel']();
+}
+
+export function LibrarySetPrefs(arg1, arg2) {
+  return window['go']['main']['App']['LibrarySetPrefs'](arg1, arg2);
+}
+
+export function LibraryState() {
+  return window['go']['main']['App']['LibraryState']();
+}
+
 export function Open() {
   return window['go']['main']['App']['Open']();
 }

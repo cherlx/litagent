@@ -32,14 +32,16 @@ type FixEPUBResult struct {
 // FixEPUB repairs an EPUB by re-building it through the model: this is what
 // litagent already does for every book, and it replaces the whole package, the
 // XHTML, the navigation and the encodings, so most EPUBCheck findings vanish by
-// construction. The source file is never modified: the result is written next to
-// it as <name>.litagent-fixed.epub and re-checked. The work runs in a goroutine;
-// the result arrives on eventFixDone and a failure on eventFixFailed.
+// construction. A book inside the managed library is overwritten in place (its
+// folder is the source of truth); any other file is left untouched and the
+// result is written next to it as <name>.litagent-fixed.epub. The repair is
+// re-checked. The work runs in a goroutine; the result arrives on eventFixDone
+// and a failure on eventFixFailed.
 func (a *App) FixEPUB(path string) error {
 	if strings.TrimSpace(path) == "" {
 		return fmt.Errorf("файл не выбран")
 	}
-	out := fixedPath(path)
+	out := a.fixOutPath(path)
 	go func() {
 		res, err := a.fixEPUB(path, out)
 		if err != nil {
@@ -49,6 +51,15 @@ func (a *App) FixEPUB(path string) error {
 		runtime.EventsEmit(a.ctx, eventFixDone, res)
 	}()
 	return nil
+}
+
+// fixOutPath returns where the repaired EPUB is written: a book inside the
+// managed library is overwritten in place, any other file gets a sibling copy.
+func (a *App) fixOutPath(path string) string {
+	if root, err := a.libraryRoot(); err == nil && pathInsideRoot(root, path) {
+		return path
+	}
+	return fixedPath(path)
 }
 
 // fixEPUB is the synchronous repair used by FixEPUB and by tests.
@@ -72,9 +83,10 @@ func (a *App) fixEPUB(path, out string) (*FixEPUBResult, error) {
 	if err := selfCheck(book, buf.Bytes()); err != nil {
 		return nil, err
 	}
-	if err := os.WriteFile(out, buf.Bytes(), 0o644); err != nil {
+	if err := writeFileAtomic(out, buf.Bytes()); err != nil {
 		return nil, err
 	}
+	a.refreshLibraryAfterWrite(out)
 
 	res := &FixEPUBResult{OutPath: out, Warnings: warnings}
 	// Re-check when the validator is available (lite builds may have no Java);

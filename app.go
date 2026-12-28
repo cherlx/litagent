@@ -15,6 +15,7 @@ import (
 	"litagent/core/epub"
 	"litagent/core/epubcheck"
 	"litagent/core/fb2"
+	"litagent/core/library"
 	"litagent/core/model"
 	"litagent/core/rules"
 )
@@ -42,6 +43,9 @@ type App struct {
 	// a.book is (re)assigned in run().
 	previewPages []previewPage
 	previewTOC   []previewTOCEntry
+
+	// Embedded library state (see library_app.go).
+	lib *libraryRuntime
 }
 
 // Version returns the app's build version (see the package-level `version`
@@ -51,7 +55,7 @@ func (a *App) Version() string {
 }
 
 // NewApp creates a new App application struct.
-func NewApp() *App { return &App{coverIdx: -1, coverPlateEnabled: true} }
+func NewApp() *App { return &App{coverIdx: -1, coverPlateEnabled: true, lib: &libraryRuntime{}} }
 
 func (a *App) startup(ctx context.Context) { a.ctx = ctx }
 
@@ -98,6 +102,9 @@ type LoadResult struct {
 
 	// Profile is the detected typography language profile: "ru", "en" or "universal".
 	Profile string `json:"profile"`
+
+	// Processed is the litagent:processed EPUB stamp ("version;date"), if any.
+	Processed string `json:"processed"`
 
 	// Warnings lists model-level defects that would hurt the built EPUB.
 	Warnings []string `json:"warnings"`
@@ -220,15 +227,13 @@ func (a *App) Export() (string, error) {
 	// author are deliberately NOT in the file name: Send to Kindle uses the file
 	// name as the book title in the library.
 	title, _ := a.effectiveTitleAuthor(book)
-	name := sanitizeFilename(cleanMetaTitle(title))
-	if name == "" {
-		name = strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
-	}
-	def := name + ".epub"
+	root, _ := a.libraryRoot()
+	def := exportDefaultBase(title, path, root) + ".epub"
 	out, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
-		Title:           "Сохранить EPUB",
-		DefaultFilename: def,
-		Filters:         []runtime.FileFilter{{DisplayName: "EPUB (*.epub)", Pattern: "*.epub"}},
+		Title:            "Сохранить EPUB",
+		DefaultFilename:  def,
+		DefaultDirectory: filepath.Dir(path),
+		Filters:          []runtime.FileFilter{{DisplayName: "EPUB (*.epub)", Pattern: "*.epub"}},
 	})
 	if err != nil {
 		return "", err
@@ -236,8 +241,20 @@ func (a *App) Export() (string, error) {
 	if out == "" {
 		return "", nil // cancelled
 	}
-	exportBook := a.prepareExportBook(book)
+	return a.exportTo(out)
+}
 
+// exportTo builds the corrected book and writes it to out atomically. When out
+// lands inside the managed library, the index is updated and library:changed is
+// emitted so the library list refreshes.
+func (a *App) exportTo(out string) (string, error) {
+	a.mu.Lock()
+	book := a.book
+	a.mu.Unlock()
+	if book == nil {
+		return "", fmt.Errorf("нет открытой книги")
+	}
+	exportBook := a.prepareExportBook(book)
 	var buf bytes.Buffer
 	if err := epub.Build(exportBook, epub.Options{Version: version}, &buf); err != nil {
 		return "", fmt.Errorf("сборка EPUB: %w", err)
@@ -245,10 +262,35 @@ func (a *App) Export() (string, error) {
 	if err := selfCheck(exportBook, buf.Bytes()); err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(out, buf.Bytes(), 0o644); err != nil {
+	if err := writeFileAtomic(out, buf.Bytes()); err != nil {
 		return "", err
 	}
+	a.refreshLibraryAfterWrite(out)
 	return out, nil
+}
+
+// exportBaseName returns the default EPUB base name (without extension):
+// the cleaned book title, or the source file name when the title is empty.
+func exportBaseName(title, sourcePath string) string {
+	return library.BookFileBase(title, sourcePath)
+}
+
+// exportDefaultBase returns the suggested EPUB base name for the save dialog.
+// A book opened from the managed library keeps its own file base, so the export
+// overwrites that book's EPUB instead of adding a second one, and an FB2 export
+// lands next to it under the shared base. Other files keep the title-based rule.
+func exportDefaultBase(title, sourcePath, libraryRoot string) string {
+	if pathInsideRoot(libraryRoot, sourcePath) {
+		base := strings.TrimSuffix(filepath.Base(sourcePath), filepath.Ext(sourcePath))
+		const fixedSuffix = ".litagent-fixed"
+		if len(base) > len(fixedSuffix) && strings.EqualFold(base[len(base)-len(fixedSuffix):], fixedSuffix) {
+			base = base[:len(base)-len(fixedSuffix)]
+		}
+		if name := library.SafeName(base, 120); name != "" {
+			return name
+		}
+	}
+	return exportBaseName(title, sourcePath)
 }
 
 // selfCheck re-parses the built EPUB and compares structure with the source
@@ -524,6 +566,7 @@ func buildResult(path string, book *model.Book, profile string, findings []rules
 		Truncated:     len(findings) > len(views),
 		GuardRejected: guardRejected,
 		Profile:       profile,
+		Processed:     book.Meta.ProcessedBy,
 		Warnings:      warnings,
 	}
 }

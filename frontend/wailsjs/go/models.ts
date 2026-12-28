@@ -1,3 +1,137 @@
+export namespace library {
+	
+	export class Format {
+	    format: string;
+	    path: string;
+	    size: number;
+	    modTime: number;
+	    processed: string;
+	    processedVer: string;
+	    processedDate: string;
+	    warnings: string[];
+	    err: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Format(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.format = source["format"];
+	        this.path = source["path"];
+	        this.size = source["size"];
+	        this.modTime = source["modTime"];
+	        this.processed = source["processed"];
+	        this.processedVer = source["processedVer"];
+	        this.processedDate = source["processedDate"];
+	        this.warnings = source["warnings"];
+	        this.err = source["err"];
+	    }
+	}
+	export class Book {
+	    id: string;
+	    num: number;
+	    path: string;
+	    authorDir: string;
+	    title: string;
+	    authors: string[];
+	    series: string;
+	    seriesNum: string;
+	    lang: string;
+	    isbn: string;
+	    hasCover: boolean;
+	    thumbKey: string;
+	    processed: string;
+	    processedVer: string;
+	    processedDate: string;
+	    warnings: string[];
+	    err: string;
+	    formats: Format[];
+	    size: number;
+	    modTime: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Book(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.num = source["num"];
+	        this.path = source["path"];
+	        this.authorDir = source["authorDir"];
+	        this.title = source["title"];
+	        this.authors = source["authors"];
+	        this.series = source["series"];
+	        this.seriesNum = source["seriesNum"];
+	        this.lang = source["lang"];
+	        this.isbn = source["isbn"];
+	        this.hasCover = source["hasCover"];
+	        this.thumbKey = source["thumbKey"];
+	        this.processed = source["processed"];
+	        this.processedVer = source["processedVer"];
+	        this.processedDate = source["processedDate"];
+	        this.warnings = source["warnings"];
+	        this.err = source["err"];
+	        this.formats = this.convertValues(source["formats"], Format);
+	        this.size = source["size"];
+	        this.modTime = source["modTime"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	export class Stats {
+	    total: number;
+	    authors: number;
+	    series: number;
+	    fb2: number;
+	    epub: number;
+	    needConvert: number;
+	    noCover: number;
+	    warned: number;
+	    processed: number;
+	    readErrors: number;
+	    size: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Stats(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.total = source["total"];
+	        this.authors = source["authors"];
+	        this.series = source["series"];
+	        this.fb2 = source["fb2"];
+	        this.epub = source["epub"];
+	        this.needConvert = source["needConvert"];
+	        this.noCover = source["noCover"];
+	        this.warned = source["warned"];
+	        this.processed = source["processed"];
+	        this.readErrors = source["readErrors"];
+	        this.size = source["size"];
+	    }
+	}
+
+}
+
 export namespace main {
 	
 	export class CoverInfoView {
@@ -43,6 +177,44 @@ export namespace main {
 	        this.before = source["before"];
 	        this.after = source["after"];
 	    }
+	}
+	export class LibraryStateView {
+	    root: string;
+	    books: library.Book[];
+	    stats: library.Stats;
+	    view: string;
+	    sort: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new LibraryStateView(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.root = source["root"];
+	        this.books = this.convertValues(source["books"], library.Book);
+	        this.stats = this.convertValues(source["stats"], library.Stats);
+	        this.view = source["view"];
+	        this.sort = source["sort"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class RuleStat {
 	    id: string;
@@ -96,6 +268,7 @@ export namespace main {
 	    truncated: boolean;
 	    guardRejected: number;
 	    profile: string;
+	    processed: string;
 	    warnings: string[];
 	
 	    static createFrom(source: any = {}) {
@@ -113,6 +286,7 @@ export namespace main {
 	        this.truncated = source["truncated"];
 	        this.guardRejected = source["guardRejected"];
 	        this.profile = source["profile"];
+	        this.processed = source["processed"];
 	        this.warnings = source["warnings"];
 	    }
 	

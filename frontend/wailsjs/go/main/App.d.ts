@@ -22,6 +22,34 @@ export function GetCoverPlate():Promise<boolean>;
 
 export function GetMetadata():Promise<main.MetaEdit>;
 
+export function LibraryChangeRoot():Promise<string>;
+
+export function LibraryConvert(arg1:Array<string>):Promise<void>;
+
+export function LibraryConvertCancel():Promise<void>;
+
+export function LibraryCover(arg1:string):Promise<string>;
+
+export function LibraryImport(arg1:Array<string>):Promise<void>;
+
+export function LibraryImportCancel():Promise<void>;
+
+export function LibraryPickFiles():Promise<Array<string>>;
+
+export function LibraryPickImportFolder():Promise<string>;
+
+export function LibraryRefresh():Promise<boolean>;
+
+export function LibraryRescan():Promise<void>;
+
+export function LibraryReveal(arg1:string):Promise<void>;
+
+export function LibraryScanCancel():Promise<void>;
+
+export function LibrarySetPrefs(arg1:string,arg2:string):Promise<void>;
+
+export function LibraryState():Promise<main.LibraryStateView>;
+
 export function Open():Promise<main.LoadResult>;
 
 export function OpenPath(arg1:string):Promise<main.LoadResult>;

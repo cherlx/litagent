@@ -24,6 +24,16 @@
 
 ---
 
+## ✨ Что нового в v1.7.0
+
+- **Встроенная библиотека с управляемым хранилищем.** Приложение стартует в режиме «Библиотека»; выбирать папку с книгами не нужно. Нажмите «Добавить файлы…», «Добавить папку…» или перетащите файлы/папки в окно — книги **копируются** в библиотеку (оригиналы не изменяются) и автоматически раскладываются по папкам авторов: `Автор\Название (id)\`. Внутри папки книги лежат все её форматы, `metadata.opf` и `cover.jpg`.
+- **Где хранится библиотека.** По умолчанию — `Документы\litagent Library` (`library.json` — маркер, `Автор\Название (id)\…`). Если рядом с `litagent.exe` есть папка `Library`, используется она — портативный вариант. В разделе «Хранилище» можно открыть папку в проводнике и выбрать другую (пустую, существующую библиотеку litagent или папку с программой). Настройки, кэш `index.json` и миниатюры обложек — в `%LOCALAPPDATA%\litagent\library\`; каталог можно переопределить через `LITAGENT_DATA`, корень библиотеки — через `LITAGENT_LIBRARY`.
+- **Книга = папка с форматами.** FB2 и EPUB одной книги объединяются в одну карточку; при открытии предпочтение отдаётся EPUB, FB2 можно открыть из контекстного меню «⋮». Импорт пропускает точные дубликаты, не перезаписывает существующие файлы и добавляет недостающий формат к уже существующей книге; нечитаемые файлы не импортируются и попадают в ошибки импорта. Есть поиск по названию/автору/серии (`/`, `ё=е`), сортировка, сетка обложек и список с регулируемыми колонками, срезы «Авторы», «Серии», «Хранилище», «Нужна конвертация», «Без обложки», «С замечаниями», «Обработано», «Не обработано».
+- **Список обновляется сам.** Библиотека сверяется с диском после экспорта, исправления и конвертации, при возврате из редактора и при возврате в окно litagent — изменения из проводника и экспортированные файлы видны без ручного обновления. Кнопка «Обновить» остаётся для принудительного скана.
+- **Пакетная конвертация FB2 → EPUB.** Выделите книги чекбоксами (или через контекстное меню «⋮») и сконвертируйте пачкой. EPUB сохраняется **в папку книги рядом с исходным FB2** и становится вторым форматом этой книги; выбор «рядом / в подпапку» не запоминается, потому что другого варианта нет. Имя файла — только название книги. Существующие EPUB не перезаписываются; срез «Нужна конвертация» показывает только книги с FB2 без EPUB. Новые EPUB получают метку `litagent:processed`. Кнопка «Собрать EPUB…» в редакторе открывает диалог сохранения в папке исходной книги; для книги из библиотеки предлагается её собственное имя `<имя>.epub`, т.е. экспорт перезаписывает EPUB этой книги (исходный FB2 не меняется). «Исправить (пересобрать)» для книги из библиотеки также перезаписывает её EPUB на месте, без копии `*.litagent-fixed.epub`; для файлов вне библиотеки копия рядом сохраняется.
+
+---
+
 ## ✨ Что нового в v1.6.2
 
 - **Исправлен экспорт книг с разделом без заголовка.** Служебная подпись
@@ -266,9 +276,9 @@ Calibre — большой комбайн-библиотека. litagent — у�
 
 ## Как пользоваться
 
-1. Запустите `litagent.exe` и нажмите **«Открыть FB2/EPUB…»** (или перетащите файл в окно).
-2. Книга разбирается, слева появляется карточка с названием, автором, языком, числом глав и правок. Разделы переключаются в левой панели, клавишами `1–4` или через `Ctrl+K` (см. таблицу ниже).
-3. Когда результат устраивает — нажмите **«Собрать EPUB…»** и выберите, куда сохранить (имя по умолчанию — название книги из метаданных, его можно изменить в диалоге).
+1. Запустите `litagent.exe`. Откроется **«Библиотека»**: нажмите **«Добавить файлы…»**, **«Добавить папку…»** или перетащите файлы/папки с FB2 и EPUB в окно. Книги скопируются в папку библиотеки и разложатся по авторам; оригиналы останутся на месте. Папку библиотеки по умолчанию (`Документы\litagent Library`) создавать заранее не нужно.
+2. Найдите книгу поиском или срезом, кликните по карточке — она откроется в редакторе (если у книги есть EPUB, откроется он; FB2 доступен через «⋮» → «Открыть FB2 в редакторе»): слева карточка с названием, автором, языком, числом глав и правок, разделы переключаются в левой панели, клавишами `1–4` или через `Ctrl+K` (см. таблицу ниже). Книги с FB2 без EPUB можно сконвертировать прямо из библиотеки (чекбоксы → «Конвертировать в EPUB» или контекстное меню «⋮»): EPUB ляжет в папку книги рядом с FB2.
+3. Когда результат устраивает — нажмите **«Собрать EPUB…»** и выберите, куда сохранить (диалог откроется в папке исходной книги; для книги из библиотеки предлагается её собственное имя `<имя>.epub` — перезапись EPUB этой книги, для остальных файлов — название из метаданных; имя можно изменить). Список библиотеки обновится сам.
 
 | Раздел | Что делает |
 |---|---|
@@ -277,7 +287,7 @@ Calibre — большой комбайн-библиотека. litagent — у�
 | **Обложка** | Генерация обложки из шаблонов (см. ниже). |
 | **Метаданные** | Редактирование названия, авторов, переводчиков, языка, издателя, серии, даты, ISBN, ключевых слов и аннотации. Изменения применяются при сборке. Кнопка «убрать теги» чистит `[мусор]` из названия. |
 
-Горячие клавиши: `Ctrl+O` — открыть, `Ctrl+E` — собрать EPUB, `Ctrl+K` — палитра команд, `1–4` — разделы, `/` — поиск по правилам, `?` — шпаргалка, `Esc` — закрыть палитру или шпаргалку. Кнопка «?» внизу левой панели открывает ту же шпаргалку, подсказки у кнопок появляются при наведении или фокусе.
+Горячие клавиши: в библиотеке `/` — поиск, `Ctrl+K` — палитра команд библиотеки, `Ctrl+O` — открыть файл в редакторе, `Esc` — закрыть меню/окно или снять выделение. В редакторе `Ctrl+O` — открыть, `Ctrl+E` — собрать EPUB, `Ctrl+K` — палитра команд, `1–4` — разделы, `/` — поиск по правилам. `?` — шпаргалка (своя для библиотеки и редактора), `Esc` — закрыть палитру или шпаргалку. Кнопка «?» внизу левой панели открывает ту же шпаргалку, подсказки у кнопок появляются при наведении или фокусе.
 
 > Можно открыть другую книгу в любой момент (кнопка с папкой в шапке, `Ctrl+O` или палитра `Ctrl+K`) — открытый раздел сразу перезагрузится под неё.
 
@@ -358,8 +368,10 @@ Runtime собирается из JDK через `jlink` и не хранитс�
 Если проверка нашла проблемы, под отчётом есть кнопка **«Исправить
 (пересобрать)»**: litagent разбирает файл, применяет правила и типографику и
 пересобирает EPUB с нуля, после чего автоматически проверяет его ещё раз.
-Результат пишется **рядом** с исходником как `<имя>.litagent-fixed.epub` —
-исходный файл не изменяется. Так устраняются почти все находки EPUBCheck
+У книги из библиотеки litagent пересобранный EPUB **перезаписывает файл книги**
+в её папке (без копии `*.litagent-fixed.epub`, атомарно) и сразу обновляет
+список. Для файла вне библиотеки результат пишется **рядом** с исходником как
+`<имя>.litagent-fixed.epub` — исходный файл не изменяется. Так устраняются почти все находки EPUBCheck
 (структура пакета, разметка, навигация, кодировки); не исправляется только
 отсутствующий файл иллюстрации — о нём сообщает внутренний lint.
 Кнопка видна всегда: при чистом отчёте она неактивна и подсказывает, что
@@ -375,7 +387,7 @@ Runtime собирается из JDK через `jlink` и не хранитс�
 
 **litagent** turns FB2 and EPUB books into clean **EPUB 3.3** files without embedded CSS or fonts, so the reader (KOReader, Kindle, PocketBook, …) applies its own typography. It edits EPUB metadata and covers and fixes typography along the way. Portable, offline desktop app for Windows (Go core + Svelte UI, built with [Wails](https://wails.io)) — no cloud, no install, no signup.
 
-Why: FB2 is the dominant Russian-language e-book format, but most readers do not open it while all of them open EPUB. FB2 files — especially OCR'd ones — carry typographic noise (double spaces, hyphens instead of dashes, straight quotes, broken hyphenation). litagent cleans the text and builds a tidy EPUB 3.3 with valid navigation, `epub:type` footnotes, semantic markup and no stylesheet, plus an optional generated cover. Every edit is grouped by rule and can be toggled off individually or all at once — nothing is applied blindly. The preview opens on the table of contents and shows every chapter in full, and the result can be checked and repaired with the bundled official EPUBCheck 5.3.0: the "Fix (rebuild)" button re-builds the file from scratch next to the original as `<name>.litagent-fixed.epub` and re-checks it.
+Why: FB2 is the dominant Russian-language e-book format, but most readers do not open it while all of them open EPUB. FB2 files — especially OCR'd ones — carry typographic noise (double spaces, hyphens instead of dashes, straight quotes, broken hyphenation). litagent cleans the text and builds a tidy EPUB 3.3 with valid navigation, `epub:type` footnotes, semantic markup and no stylesheet, plus an optional generated cover. Every edit is grouped by rule and can be toggled off individually or all at once — nothing is applied blindly. The preview opens on the table of contents and shows every chapter in full, and the result can be checked and repaired with the bundled official EPUBCheck 5.3.0: the "Fix (rebuild)" button re-builds the file from scratch (a library book is overwritten in place; any other file gets `<name>.litagent-fixed.epub` next to it) and re-checks it.
 
 **UI (v1.4):** a light-first "paper" theme with dark/system options, a left rail that shows the rules panel only inside the Edits section, tooltips on every control, drag & drop, a `Ctrl+K` command palette and keyboard shortcuts (`1–4` sections, `Ctrl+O` open, `Ctrl+E` export, `/` rule search, `?` help).
 
@@ -384,6 +396,8 @@ Why: FB2 is the dominant Russian-language e-book format, but most readers do not
 **Export name (v1.6.1):** the save dialog again suggests just the book title (`<Title>.epub`, tags stripped). The short-lived `YYYY-MM-DD-Author-Title` template from v1.6.0 was reverted because Send to Kindle uses the file name as the book title in the library.
 
 **Export fix (v1.6.2):** books with a chapter that has no title no longer fail the export self-check (the synthetic "Без названия" TOC label is no longer imported as a real heading). Built EPUBs also carry a `litagent:processed` metadata stamp (version + date).
+
+**Library (v1.7.0):** the app starts in Library mode with a managed storage. Add files/folders (or drop them into the window); they are copied into `Documents\litagent Library` (or `Library` next to the exe) and arranged as `Author\Title (id)\`, keeping all formats, `metadata.opf` and `cover.jpg` together. No folder picker is needed; originals are untouched. A book is one card with formats (EPUB is opened by default, FB2 via the "⋮" menu). `Need conversion` means FB2 without EPUB; batch conversion writes the EPUB into the book folder and never overwrites an existing one. The editor's "Save EPUB" dialog starts in the source book's folder and suggests the book's own `<name>.epub`, so exporting a library book overwrites its EPUB and the library card refreshes right away. The list also re-syncs on return from the editor, on window focus, and after conversion/fix; unreadable files are rejected on import. App settings/cache live in `%LOCALAPPDATA%\litagent\library\` (`LITAGENT_DATA` override); the library root can be overridden with `LITAGENT_LIBRARY`.
 
 **Note:** input formats are **FB2 and EPUB**. The typography engine detects the book language and applies Russian or English rules (or only common safe rules for other languages). Additional input formats (TXT/DOCX) are on the roadmap but not yet implemented. DRM-protected EPUBs are not supported.
 

@@ -135,5 +135,5 @@ var ruleSpAfterCloseEn = reRule(
 // (Mr. Smith, Dr. Jones, St. Paul) so they never end a line alone.
 var ruleNbspHonorificEn = reRule(
 	"nbsp-honorific-en", "Неразрывный пробел после титула (Mr., Dr.)", "typography", ConfB,
-	`\b(Mr|Mrs|Ms|Dr|Prof|St|Mt)\.[ \x{00A0}]+`, func(g []string) string { return g[1] + "." + nbsp },
+	`\b(Mr|Mrs|Ms|Dr|Prof|St|Mt)\. +`, func(g []string) string { return g[1] + "." + nbsp },
 )

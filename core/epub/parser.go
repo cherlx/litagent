@@ -1397,13 +1397,16 @@ func readZipEntry(zr *zip.Reader, name string) ([]byte, bool) {
 	return nil, false
 }
 
-// normalizeWS collapses runs of whitespace to a single space, keeping a single
-// leading/trailing space so words around inline tags are not glued together.
+// normalizeWS collapses runs of collapsible ASCII whitespace to a single space,
+// keeping a single leading/trailing space so words around inline tags are not
+// glued together. Non-breaking and other Unicode spaces (U+00A0, thin space, …)
+// are meaningful typography and are kept as is: turning a nbsp into a plain
+// space here would make the nbsp rules fire again on a processed EPUB.
 func normalizeWS(s string) string {
 	var b strings.Builder
 	space := false
 	for _, r := range s {
-		if unicode.IsSpace(r) {
+		if r == ' ' || r == '\t' || r == '\n' || r == '\r' || r == '\f' {
 			if !space {
 				b.WriteByte(' ')
 			}

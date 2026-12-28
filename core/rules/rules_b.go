@@ -23,9 +23,11 @@ var ruleApostrophe = reRule(
 )
 
 // nbsp-init: non-breaking space between initials (А. С. Пушкин).
+// Only a breakable ASCII space is a finding: an existing nbsp is already fixed
+// and must not be reported again when a processed EPUB is re-opened.
 var ruleNbspInit = reRule(
 	"nbsp-init", "Неразрывный пробел в инициалах", "typography", ConfB,
-	`(\p{Lu}\.)[ \x{00A0}]+(\p{Lu}\.)`, func(g []string) string { return g[1] + nbsp + g[2] },
+	`(\p{Lu}\.) +(\p{Lu}\.)`, func(g []string) string { return g[1] + nbsp + g[2] },
 )
 
 // nbsp-abbr: non-breaking space inside fixed two-letter abbreviations so they do
@@ -34,9 +36,9 @@ var ruleNbspInit = reRule(
 // boundaries ("он. Та"). The leading "и"/"до" of "и т. д." / "до н. э." already
 // gets a nbsp from nbsp-prep (both are in shortWords), so only the core is joined.
 var abbrRes = []*regexp.Regexp{
-	regexp.MustCompile(`(?i)(т)\.[ \x{00A0}]+(д|п|е|к|н|о)\.`),
-	regexp.MustCompile(`(?i)(н)\.[ \x{00A0}]+(э)\.`),
-	regexp.MustCompile(`(?i)(и)\.[ \x{00A0}]+(о)\.`),
+	regexp.MustCompile(`(?i)(т)\. +(д|п|е|к|н|о)\.`),
+	regexp.MustCompile(`(?i)(н)\. +(э)\.`),
+	regexp.MustCompile(`(?i)(и)\. +(о)\.`),
 }
 
 func abbrRepl(g []string) string { return g[1] + "." + nbsp + g[2] + "." }
@@ -69,7 +71,7 @@ var ruleSpAfterClose = reRule(
 // nbsp-num: non-breaking space around numbers and signs (5 %, № 7).
 var ruleNbspNum = reRule(
 	"nbsp-num", "Неразрывный пробел с числами", "typography", ConfB,
-	`(\d)[ \x{00A0}]+([%\x{2030}\x{00B0}\x{20BD}])|(\x{2116})[ \x{00A0}]+(\d)`,
+	`(\d) +([%\x{2030}\x{00B0}\x{20BD}])|(\x{2116}) +(\d)`,
 	func(g []string) string {
 		if g[1] != "" {
 			return g[1] + nbsp + g[2]
