@@ -24,16 +24,23 @@
 
 ---
 
+## ✨ Что нового в v1.6.1
+
+- **Имя файла EPUB снова — только название книги.** Шаблон
+  `ГГГГ-ММ-ДД-Автор-Название.epub` из v1.6.0 убран: Send to Kindle берёт имя
+  файла как название книги в библиотеке, и в названии появлялись дата и автор.
+  Теперь файл по умолчанию называется `<Название>.epub`, как до v1.6.0 (теги
+  вроде `[litres]` снимаются; если название пустое — берётся имя исходного
+  файла). Название и автор в Kindle — из метаданных EPUB.
+
+---
+
 ## ✨ Что нового в v1.6.0
 
-- **Понятное имя файла при сохранении EPUB.** В диалоге «Собрать EPUB…» файл по
-  умолчанию называется `ГГГГ-ММ-ДД-Автор-Название.epub`: дата конвертации,
-  первый автор и название берутся из текущих метаданных (с учётом правок на
-  вкладке «Метаданные», теги вроде `[litres]` снимаются). Пустые части
-  опускаются, итоговое имя можно изменить в диалоге. На отображение книги в
-  Kindle это не влияет — там название и автор берутся из метаданных EPUB.
 - **Обновлён набор шаблонов обложек.** Старые 8 JPG заменены на 76 новых
   PNG-иллюстраций в папке `wallpaper/` (обычная и full-сборки уже с ними).
+- **Имя файла EPUB с шаблоном `дата-автор-название`** — отменено в v1.6.1
+  (см. выше): Kindle показывал имя файла как название книги.
 
 ---
 
@@ -250,7 +257,7 @@ Calibre — большой комбайн-библиотека. litagent — у�
 
 1. Запустите `litagent.exe` и нажмите **«Открыть FB2/EPUB…»** (или перетащите файл в окно).
 2. Книга разбирается, слева появляется карточка с названием, автором, языком, числом глав и правок. Разделы переключаются в левой панели, клавишами `1–4` или через `Ctrl+K` (см. таблицу ниже).
-3. Когда результат устраивает — нажмите **«Собрать EPUB…»** и выберите, куда сохранить (имя по умолчанию — `ГГГГ-ММ-ДД-Автор-Название.epub` из текущих метаданных, его можно изменить в диалоге).
+3. Когда результат устраивает — нажмите **«Собрать EPUB…»** и выберите, куда сохранить (имя по умолчанию — название книги из метаданных, его можно изменить в диалоге).
 
 | Раздел | Что делает |
 |---|---|
@@ -363,7 +370,7 @@ Why: FB2 is the dominant Russian-language e-book format, but most readers do not
 
 **Findings (v1.5):** every edit in the Edits section shows both the original and the corrected (green) snippet with a wider context window (±28 characters) plus the exact before → after chip.
 
-**Export name (v1.6):** the save dialog suggests `YYYY-MM-DD-Author-Title.epub` built from the current metadata (the final name is editable in the dialog). The file name is only for the file on disk — Kindle shows the title and author from the EPUB metadata.
+**Export name (v1.6.1):** the save dialog again suggests just the book title (`<Title>.epub`, tags stripped). The short-lived `YYYY-MM-DD-Author-Title` template from v1.6.0 was reverted because Send to Kindle uses the file name as the book title in the library.
 
 **Note:** input formats are **FB2 and EPUB**. The typography engine detects the book language and applies Russian or English rules (or only common safe rules for other languages). Additional input formats (TXT/DOCX) are on the roadmap but not yet implemented. DRM-protected EPUBs are not supported.
 
