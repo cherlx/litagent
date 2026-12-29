@@ -12,10 +12,13 @@
   export let selectedRuleCount: number;
   export let allRulesOn: boolean;
   export let rulesPartial: boolean;
+  export let rulesSaved = false;
   export let onToggleRule: (id: string) => void;
   export let onToggleAll: () => void;
   export let onSelectRule: (id: string) => void;
   export let onClearFilter: () => void;
+  export let onReport: () => void;
+  export let onResetRules: () => void;
 
   let ruleQuery = "";
   let searchInput: HTMLInputElement;
@@ -76,6 +79,17 @@
           spellcheck="false"
         />
       </div>
+    </div>
+    {#if rulesSaved}
+      <div class="rules-saved">
+        <span>Набор правил сохранён для этой книги</span>
+        <button type="button" class="reset-link" on:click={onResetRules}>Сбросить к стандартным</button>
+      </div>
+    {/if}
+    <div class="rules-actions">
+      <button type="button" class="btn btn-sm" use:tip={"Сохранить Markdown-отчёт о правках текущего прогона"} on:click={onReport}>
+        <Icon name="doc" size={14} />Отчёт…
+      </button>
     </div>
     <div class="legend">Галка у правила откатывает его. Клик по названию — показать только его правки.</div>
     <ul class="rules-list">
@@ -198,6 +212,30 @@
   }
   .rule-search input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
   .legend { padding: 0 14px 8px; color: var(--muted); font-size: 11.5px; line-height: 1.45; }
+  .rules-saved {
+    margin: 0 14px 8px;
+    padding: 7px 9px;
+    border-radius: 8px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 11.5px;
+    line-height: 1.4;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .reset-link {
+    align-self: flex-start;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-size: 11.5px;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .reset-link:hover { color: var(--text); }
+  .rules-actions { padding: 0 14px 10px; }
   .rules-list { list-style: none; margin: 0; padding: 0 6px 12px; overflow: auto; flex: 1; }
   .rules-list li {
     display: flex;

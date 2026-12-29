@@ -248,7 +248,7 @@ func TestSelfCheckPassesOnBuiltBook(t *testing.T) {
 	if err := epub.Build(book, epub.Options{}, &buf); err != nil {
 		t.Fatalf("build: %v", err)
 	}
-	if err := selfCheck(book, buf.Bytes()); err != nil {
+	if _, err := selfCheck(book, buf.Bytes()); err != nil {
 		t.Errorf("self-check failed on a valid export: %v", err)
 	}
 }
@@ -275,7 +275,7 @@ func TestSelfCheckIgnoresEmptyParagraphsDroppedByBuilder(t *testing.T) {
 	if err := epub.Build(book, epub.Options{}, &buf); err != nil {
 		t.Fatalf("build: %v", err)
 	}
-	if err := selfCheck(book, buf.Bytes()); err != nil {
+	if _, err := selfCheck(book, buf.Bytes()); err != nil {
 		t.Errorf("self-check rejected a valid export with empty paragraphs: %v", err)
 	}
 }
@@ -293,7 +293,7 @@ func TestSelfCheckPassesOnUntitledSection(t *testing.T) {
 	if err := epub.Build(book, epub.Options{}, &buf); err != nil {
 		t.Fatalf("build: %v", err)
 	}
-	if err := selfCheck(book, buf.Bytes()); err != nil {
+	if _, err := selfCheck(book, buf.Bytes()); err != nil {
 		t.Errorf("self-check rejected an untitled section: %v", err)
 	}
 }
@@ -312,7 +312,7 @@ func TestSelfCheckDetectsLostStructure(t *testing.T) {
 		Title:   []model.Block{&model.Paragraph{Inlines: []model.Inline{&model.Text{Value: "Вторая"}}}},
 		Content: []model.Block{&model.Paragraph{Inlines: []model.Inline{&model.Text{Value: "Текст."}}}},
 	})
-	if err := selfCheck(book, buf.Bytes()); err == nil {
+	if _, err := selfCheck(book, buf.Bytes()); err == nil {
 		t.Error("self-check accepted an export that lost a section")
 	}
 }

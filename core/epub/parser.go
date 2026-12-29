@@ -31,10 +31,13 @@ var ErrDRMProtected = errors.New("epub: файл защищён DRM и не мо
 
 // Parse reads an EPUB document and returns the parsed Book.
 func Parse(r io.Reader) (*model.Book, error) {
-	// Read entire EPUB into memory for ZIP parsing
-	data, err := io.ReadAll(r)
+	// Read the ZIP container into memory, with a hard size budget.
+	data, err := io.ReadAll(io.LimitReader(r, maxEPUBInputBytes+1))
 	if err != nil {
 		return nil, err
+	}
+	if int64(len(data)) > maxEPUBInputBytes {
+		return nil, fmt.Errorf("epub: файл превышает допустимый размер")
 	}
 
 	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
@@ -46,20 +49,24 @@ func Parse(r io.Reader) (*model.Book, error) {
 	if hasDRM(zr) {
 		return nil, ErrDRMProtected
 	}
+	ez := newEpubZip(zr)
 
 	// Find OPF file path from container.xml
-	opfPath, err := findOPFPath(zr)
+	opfPath, err := findOPFPath(ez)
 	if err != nil {
 		return nil, err
 	}
 
 	// Parse OPF for metadata and structure
-	opf, err := parseOPF(zr, opfPath)
+	opf, err := parseOPF(ez, opfPath)
 	if err != nil {
 		return nil, err
 	}
 	opfDir := path.Dir(opfPath)
-	navTitles := parseNavTitles(zr, opf, opfDir)
+	navTitles, err := parseNavTitles(ez, opf, opfDir)
+	if err != nil {
+		return nil, err
+	}
 
 	book := &model.Book{}
 	applyMetadata(&book.Meta, opf)
@@ -95,7 +102,10 @@ func Parse(r io.Reader) (*model.Book, error) {
 	}
 
 	// Collect every image binary (not just the cover) and index them by path.
-	images := loadImages(zr, opf, opfDir)
+	images, err := loadImages(ez, opf, opfDir)
+	if err != nil {
+		return nil, err
+	}
 	book.Binaries = images.binaries
 	coverID := strings.TrimSpace(opf.Metadata.CoverID)
 	if coverID == "" {
@@ -135,7 +145,10 @@ func Parse(r io.Reader) (*model.Book, error) {
 			continue
 		}
 
-		doc, ok := parseXHTMLDoc(zr, chapterPath, images, chapterPath == notesPath, out)
+		doc, ok, err := parseXHTMLDoc(ez, chapterPath, images, chapterPath == notesPath, out)
+		if err != nil {
+			return nil, err
+		}
 		if !ok {
 			// Skip broken chapters gracefully
 			continue
@@ -241,14 +254,13 @@ type OPF struct {
 }
 
 // findOPFPath reads META-INF/container.xml to find the OPF file path.
-func findOPFPath(zr *zip.Reader) (string, error) {
-	for _, f := range zr.File {
+func findOPFPath(ez *epubZip) (string, error) {
+	for _, f := range ez.zr.File {
 		if strings.ToLower(f.Name) == "meta-inf/container.xml" {
-			rc, err := f.Open()
+			data, err := ez.readFile(f)
 			if err != nil {
 				return "", err
 			}
-			defer rc.Close()
 
 			var container struct {
 				Rootfiles struct {
@@ -258,7 +270,7 @@ func findOPFPath(zr *zip.Reader) (string, error) {
 				} `xml:"rootfiles"`
 			}
 
-			if err := xml.NewDecoder(rc).Decode(&container); err != nil {
+			if err := xml.NewDecoder(bytes.NewReader(data)).Decode(&container); err != nil {
 				return "", fmt.Errorf("epub: ошибка парсинга container.xml: %w", err)
 			}
 
@@ -273,16 +285,10 @@ func findOPFPath(zr *zip.Reader) (string, error) {
 }
 
 // parseOPF reads and parses the OPF file.
-func parseOPF(zr *zip.Reader, opfPath string) (*OPF, error) {
-	for _, f := range zr.File {
+func parseOPF(ez *epubZip, opfPath string) (*OPF, error) {
+	for _, f := range ez.zr.File {
 		if f.Name == opfPath {
-			rc, err := f.Open()
-			if err != nil {
-				return nil, err
-			}
-			defer rc.Close()
-
-			data, err := io.ReadAll(rc)
+			data, err := ez.readFile(f)
 			if err != nil {
 				return nil, err
 			}
@@ -529,7 +535,7 @@ type imageSet struct {
 	ids      map[string]bool
 }
 
-func loadImages(zr *zip.Reader, opf *OPF, opfDir string) *imageSet {
+func loadImages(ez *epubZip, opf *OPF, opfDir string) (*imageSet, error) {
 	set := &imageSet{byPath: map[string]string{}, ids: map[string]bool{}}
 	for _, it := range opf.Manifest.Items {
 		mt := strings.ToLower(strings.TrimSpace(it.MediaType))
@@ -537,7 +543,10 @@ func loadImages(zr *zip.Reader, opf *OPF, opfDir string) *imageSet {
 			continue
 		}
 		p := path.Clean(path.Join(opfDir, unescapePath(stripQuery(it.Href))))
-		data, ok := readZipEntry(zr, p)
+		data, ok, err := ez.readEntry(p)
+		if err != nil {
+			return nil, err
+		}
 		if !ok {
 			continue
 		}
@@ -545,7 +554,7 @@ func loadImages(zr *zip.Reader, opf *OPF, opfDir string) *imageSet {
 		set.byPath[p] = it.ID
 		set.ids[it.ID] = true
 	}
-	return set
+	return set, nil
 }
 
 // --- XHTML parsing --------------------------------------------------------
@@ -580,10 +589,10 @@ type sectionState struct {
 	titleSeen bool
 }
 
-func parseXHTMLDoc(zr *zip.Reader, chapterPath string, images *imageSet, notesDoc bool, out *parseOutput) (docResult, bool) {
-	data, ok := readZipEntry(zr, chapterPath)
-	if !ok {
-		return docResult{}, false
+func parseXHTMLDoc(ez *epubZip, chapterPath string, images *imageSet, notesDoc bool, out *parseOutput) (docResult, bool, error) {
+	data, ok, err := ez.readEntry(chapterPath)
+	if err != nil || !ok {
+		return docResult{}, false, err
 	}
 
 	dec := xml.NewDecoder(bytes.NewReader(data))
@@ -593,7 +602,7 @@ func parseXHTMLDoc(zr *zip.Reader, chapterPath string, images *imageSet, notesDo
 
 	p := &xhtmlParser{dec: dec, images: images, chapterPath: chapterPath, notesDoc: notesDoc, out: out}
 	p.parseDocument()
-	return p.doc, true
+	return p.doc, true, nil
 }
 
 func (p *xhtmlParser) parseDocument() {
@@ -1375,26 +1384,6 @@ func unescapePath(s string) string {
 		return u
 	}
 	return s
-}
-
-func readZipEntry(zr *zip.Reader, name string) ([]byte, bool) {
-	name = path.Clean(strings.TrimPrefix(name, "/"))
-	for _, f := range zr.File {
-		if path.Clean(strings.TrimPrefix(f.Name, "/")) != name {
-			continue
-		}
-		rc, err := f.Open()
-		if err != nil {
-			return nil, false
-		}
-		data, err := io.ReadAll(rc)
-		rc.Close()
-		if err != nil {
-			return nil, false
-		}
-		return data, true
-	}
-	return nil, false
 }
 
 // normalizeWS collapses runs of collapsible ASCII whitespace to a single space,

@@ -2,6 +2,8 @@ package main
 
 import (
 	"embed"
+	"strings"
+	"time"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -11,9 +13,21 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
-// version is injected at build time via -ldflags "-X main.version=vX.Y.Z".
-// Defaults to "dev" for local/unversioned builds.
+// version is injected at build time via -ldflags "-X main.version=YYYY.MM.DD"
+// (release version = build date, e.g. 2026.12.29). The initializer must stay a
+// constant string for -X; a plain build without ldflags gets the current date
+// in init so every exe carries a date version, never "dev".
 var version = "dev"
+
+func init() { version = resolveVersion(version) }
+
+func resolveVersion(v string) string {
+	v = strings.TrimSpace(v)
+	if v == "" || v == "dev" {
+		return time.Now().Format("2006.01.02")
+	}
+	return v
+}
 
 func main() {
 	// Create an instance of the app structure

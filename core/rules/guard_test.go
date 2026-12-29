@@ -49,6 +49,35 @@ func TestGuardRejectsDestructiveRule(t *testing.T) {
 	}
 }
 
+func TestGuardAllowsMediumRunJoin(t *testing.T) {
+	// A realistic dehyph edit in a 40–119 character run: joining "сло-" + "во"
+	// is one merge edit, not two token edits, so the guard must accept it.
+	before := "Этот сло- во и А. С. Пушкин, и т. д., то есть т. е. вот."
+	after := "Этот слово и А. С. Пушкин, и т. д., то есть т. е. вот."
+	if !guardAccept(before, after) {
+		t.Errorf("guard rejected a valid single join in a medium run")
+	}
+	if guardAccept(before, "совсем другой текст без связи с исходным, и точка.") {
+		t.Errorf("guard accepted unrelated replacement")
+	}
+}
+
+func TestGuardHandlesVeryLongRun(t *testing.T) {
+	// A long paragraph must not need a full n*m distance table. One join at
+	// the very end is accepted; replacing every word is rejected.
+	const words = 8000
+	before := strings.Repeat("слово ", words) + "сло- во"
+	after := strings.Repeat("слово ", words) + "слово"
+	if !guardAccept(before, after) {
+		t.Error("guard rejected a single join in a long run")
+	}
+	rewriteBefore := strings.Repeat("альфа ", words)
+	rewriteAfter := strings.TrimSuffix(strings.Repeat("бетах ", words), " ")
+	if guardAccept(rewriteBefore, rewriteAfter) {
+		t.Error("guard accepted a full rewrite of a long run")
+	}
+}
+
 func TestGuardAllowsNormalDehyphenation(t *testing.T) {
 	e := NewEngineFor(func(string) bool { return true })
 	text := "Длинное слово пере-нос здесь и ещё одно сло-во, чтобы фрагмент был достаточно длинным для проверки, и ещё немного слов для запаса."

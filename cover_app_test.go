@@ -38,6 +38,43 @@ func TestGenerateCoverAutoApplies(t *testing.T) {
 	}
 }
 
+func TestCoverControls(t *testing.T) {
+	a := NewApp()
+	if err := a.ApplyCover(); err == nil {
+		t.Error("ApplyCover without a generated cover: expected an error")
+	}
+	info := a.CoverInfo()
+	if !info.PlateEnabled || info.Applied || info.HasOriginal {
+		t.Errorf("initial cover info = %+v", info)
+	}
+	a.SetCoverPlate(false)
+	if a.GetCoverPlate() {
+		t.Error("plate stayed enabled")
+	}
+
+	a.coverData = []byte{0xFF, 0xD8, 0xFF, 0xD9}
+	a.coverCT = "image/jpeg"
+	if err := a.ApplyCover(); err != nil {
+		t.Fatalf("ApplyCover: %v", err)
+	}
+	if info = a.CoverInfo(); !info.Applied {
+		t.Error("cover not applied")
+	}
+	a.ClearCover()
+	if info = a.CoverInfo(); info.Applied {
+		t.Error("cover still applied after ClearCover")
+	}
+
+	a.path = sampleFB2
+	if _, err := a.run(rules.DefaultApplyIDs()); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	info = a.CoverInfo()
+	if !info.HasOriginal || !strings.HasPrefix(info.OriginalDataUri, "data:image/") {
+		t.Errorf("original cover missing: %+v", info)
+	}
+}
+
 // TestPrepareExportBookDoesNotMutate verifies the A1 fix: applying a generated
 // cover for export must not mutate the retained a.book, and ClearCover must
 // truly revert to the original cover on the next export.

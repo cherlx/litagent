@@ -2,9 +2,9 @@ package main
 
 import (
 	"fmt"
-	"regexp"
 	"strings"
 
+	"litagent/core/library"
 	"litagent/core/model"
 )
 
@@ -35,15 +35,15 @@ func (a *App) GetMetadata() (MetaEdit, error) {
 	}
 	m := book.Meta
 	e := MetaEdit{
-		Title:      m.Title,
-		Authors:    personsToText(m.Authors),
+		Title:       m.Title,
+		Authors:     personsToText(m.Authors),
 		Translators: personsToText(m.Translators),
-		Lang:       m.Lang,
-		Publisher:  m.Publisher,
-		Date:       m.Date,
-		ISBN:       m.ISBN,
-		Annotation: annotationText(book),
-		Keywords:   strings.Join(m.Keywords, ", "),
+		Lang:        m.Lang,
+		Publisher:   m.Publisher,
+		Date:        m.Date,
+		ISBN:        m.ISBN,
+		Annotation:  annotationText(book),
+		Keywords:    strings.Join(m.Keywords, ", "),
 	}
 	if m.Sequence != nil {
 		e.SeriesName = m.Sequence.Name
@@ -63,7 +63,7 @@ func (a *App) SetMetadata(e MetaEdit) error {
 
 // CleanTitleTags returns title with bracketed tags ([...]/{...}) and a trailing
 // "litres" marker removed — used by the UI "remove tags" button.
-func (a *App) CleanTitleTags(title string) string { return cleanMetaTitle(title) }
+func (a *App) CleanTitleTags(title string) string { return library.CleanBookTitle(title) }
 
 // applyMetaEdit overlays the stored edit onto the export copy's metadata.
 func (a *App) applyMetaEdit(cp *model.Book) {
@@ -202,8 +202,7 @@ func annotationText(book *model.Book) string {
 			}
 		}
 	}
-	var walkBlocks func([]model.Block)
-	walkBlocks = func(bs []model.Block) {
+	walkBlocks := func(bs []model.Block) {
 		for _, b := range bs {
 			switch n := b.(type) {
 			case *model.Paragraph:
@@ -221,33 +220,4 @@ func annotationText(book *model.Book) string {
 	}
 	walkBlocks(book.Meta.Annotation)
 	return strings.TrimSpace(sb.String())
-}
-
-// illegalFileChars are characters not allowed in Windows file names, plus control
-// chars. Removed when deriving the output file name from the book title.
-var illegalFileChars = regexp.MustCompile(`[<>:"/\\|?*\x00-\x1f]`)
-
-// sanitizeFilename turns a title into a safe file name (without extension):
-// illegal characters dropped, whitespace collapsed, trailing dots/spaces removed
-// (Windows forbids them), and length capped. Cyrillic letters are kept.
-func sanitizeFilename(s string) string {
-	s = illegalFileChars.ReplaceAllString(s, " ")
-	s = strings.Join(strings.Fields(s), " ")
-	s = strings.TrimRight(s, " .")
-	if r := []rune(s); len(r) > 120 {
-		s = strings.TrimRight(string(r[:120]), " .")
-	}
-	return s
-}
-
-// metaTagRe matches bracketed tags like "[litres]" or "{fb2}" anywhere in a title.
-var metaTagRe = regexp.MustCompile(`\s*[\[\{][^\]\}]*[\]\}]\s*`)
-
-// cleanMetaTitle strips bracketed tags and a trailing "litres" marker.
-func cleanMetaTitle(title string) string {
-	out := metaTagRe.ReplaceAllString(title, " ")
-	out = strings.TrimSpace(out)
-	out = strings.TrimSuffix(out, "litres")
-	out = strings.TrimSuffix(out, "ЛитРес")
-	return strings.TrimSpace(out)
 }

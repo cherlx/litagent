@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 )
 
 // runtimeVersion is both the epubcheck version and the cache directory name.
@@ -70,6 +71,10 @@ func checkJar(jar string) (*Runner, bool) {
 	return &Runner{Java: java, Jar: jar}, true
 }
 
+// unpackMu serializes cache checks and extraction inside this process, so two
+// concurrent validations cannot race on the same temporary directory.
+var unpackMu sync.Mutex
+
 // unpackBundled expands the embedded runtime once per version into the user
 // cache directory and returns the java/epubcheck pair inside it.
 func unpackBundled() (*Runner, error) {
@@ -77,38 +82,61 @@ func unpackBundled() (*Runner, error) {
 	if err != nil {
 		return nil, err
 	}
-	root := filepath.Join(dir, "litagent", "runtime", runtimeVersion)
+	return unpackRuntime(bundled, filepath.Join(dir, "litagent", "runtime", runtimeVersion))
+}
+
+func fileExists(path string) bool {
+	fi, err := os.Stat(path)
+	return err == nil && !fi.IsDir()
+}
+
+// unpackRuntime returns the java/epubcheck pair under root, re-extracting data
+// whenever either file is missing (for example after a partially cleaned cache).
+func unpackRuntime(data []byte, root string) (*Runner, error) {
+	unpackMu.Lock()
+	defer unpackMu.Unlock()
+
 	java := filepath.Join(root, "jre", "bin", "java.exe")
 	jar := filepath.Join(root, "epubcheck", "epubcheck.jar")
-	if _, err := os.Stat(java); err != nil {
-		if err := extract(bundled, root); err != nil {
+	if !fileExists(java) || !fileExists(jar) {
+		if err := extract(data, root); err != nil {
 			return nil, err
 		}
 	}
-	if _, err := os.Stat(java); err != nil {
-		return nil, err
+	if !fileExists(java) {
+		return nil, os.ErrNotExist
 	}
-	if _, err := os.Stat(jar); err != nil {
-		return nil, err
+	if !fileExists(jar) {
+		return nil, os.ErrNotExist
 	}
 	return &Runner{Java: java, Jar: jar}, nil
 }
 
-// extract expands a zip into dir, writing into a temporary sibling first so a
-// half-written runtime is never reused.
-func extract(data []byte, dir string) error {
+// extract expands a zip into dir, writing into a unique temporary sibling first
+// so a half-written runtime is never reused.
+func extract(data []byte, dir string) (err error) {
 	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
 		return err
 	}
-	tmp := dir + ".tmp"
-	_ = os.RemoveAll(tmp)
-	if err := os.MkdirAll(tmp, 0o755); err != nil {
+	parent := filepath.Dir(dir)
+	if err := os.MkdirAll(parent, 0o755); err != nil {
 		return err
 	}
+	tmp, err := os.MkdirTemp(parent, "."+filepath.Base(dir)+".tmp-*")
+	if err != nil {
+		return err
+	}
+	done := false
+	defer func() {
+		if !done {
+			_ = os.RemoveAll(tmp)
+		}
+	}()
 	for _, f := range zr.File {
 		target := filepath.Join(tmp, filepath.FromSlash(f.Name))
-		if !strings.HasPrefix(target, tmp+string(os.PathSeparator)) {
+		rel, relErr := filepath.Rel(tmp, target)
+		if relErr != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) || filepath.IsAbs(rel) {
 			return os.ErrInvalid
 		}
 		if f.FileInfo().IsDir() {
@@ -134,9 +162,18 @@ func extract(data []byte, dir string) error {
 			rc.Close()
 			return err
 		}
-		out.Close()
+		if err := out.Close(); err != nil {
+			rc.Close()
+			return err
+		}
 		rc.Close()
 	}
-	_ = os.RemoveAll(dir)
-	return os.Rename(tmp, dir)
+	if err := os.RemoveAll(dir); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, dir); err != nil {
+		return err
+	}
+	done = true
+	return nil
 }

@@ -33,6 +33,11 @@ func loadRuWords() map[string]struct{} {
 	return m
 }
 
+// KnownRuWord reports whether word (any case, ё or е) is a known Russian word
+// form in the embedded dictionary. It is used by dictionary-gated rules and by
+// the notices scanner.
+func KnownRuWord(word string) bool { return dictHas(word) }
+
 // dictHas reports whether word (any case, ё or е) is a known Russian word form.
 func dictHas(word string) bool {
 	if len(ruWords) == 0 {

@@ -7,6 +7,7 @@ package rules
 var pipeline = []step{
 	tstep(ruleCtrlClean),
 	tstep(ruleSpWs),
+	inLang(LangRU, tstep(ruleMixedScript)),
 	inLang(LangRU, tstep(ruleDehyph)),
 	inLang(LangRU, cstep(ruleQuotes)),
 	inLang(LangEN, cstep(ruleQuotesEn)),

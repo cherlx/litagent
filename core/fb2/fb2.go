@@ -11,6 +11,7 @@ import (
 	"encoding/base64"
 	"encoding/xml"
 	"errors"
+	"fmt"
 	"io"
 	"strconv"
 	"strings"
@@ -21,11 +22,17 @@ import (
 // ErrNotFB2 is returned when no <FictionBook> root is found.
 var ErrNotFB2 = errors.New("fb2: no FictionBook root element")
 
+// maxFB2Bytes bounds the raw FB2 input. A variable so tests can lower it.
+var maxFB2Bytes int64 = 256 << 20
+
 // Parse reads an FB2 document and returns the parsed Book.
 func Parse(r io.Reader) (*model.Book, error) {
-	raw, err := io.ReadAll(r)
+	raw, err := io.ReadAll(io.LimitReader(r, maxFB2Bytes+1))
 	if err != nil {
 		return nil, err
+	}
+	if int64(len(raw)) > maxFB2Bytes {
+		return nil, fmt.Errorf("fb2: файл превышает допустимый размер")
 	}
 	utf8Bytes, _, err := decodeToUTF8(raw)
 	if err != nil {

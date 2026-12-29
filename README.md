@@ -12,15 +12,28 @@
 
 ## 📥 Скачать
 
-Готовый `litagent.exe` для Windows — на странице релизов:
+Готовый `litagent-YYYY.MM.DD.exe` для Windows — на странице релизов:
 
 ### → [**Скачать последнюю версию (Releases)**](https://github.com/cherlx/litagent/releases/latest)
 
-1. Скачайте `litagent-vX.Y.Z-windows-amd64.zip` и распакуйте.
-2. Запустите `litagent.exe`. Папка `wallpaper/` (шаблоны обложек) лежит рядом — ничего настраивать не нужно.
+1. Скачайте `litagent-YYYY.MM.DD-windows-amd64.zip` и распакуйте.
+2. Запустите `litagent-YYYY.MM.DD.exe` (дата совпадает с версией релиза). Папка `wallpaper/` (шаблоны обложек) лежит рядом — ничего настраивать не нужно.
 3. Бинарь **не подписан**, поэтому Windows SmartScreen может предупредить: нажмите **«Подробнее» → «Выполнить в любом случае»**. Возможны ложные срабатывания антивирусов — это нормально для неподписанных opensource-сборок (исходники открыты, можно собрать самому).
 
 Предпочитаете собрать сами? См. раздел [Сборка](#сборка).
+
+---
+
+## ✨ Что нового в 2026.12.29
+
+- **Правило «Латиница вместо кириллицы в слове».** В «Правках» появилось правило `mixed-script`: оно находит слова, где смешаны кириллица и латиница (например, «cказал»), и заменяет латинские буквы-двойники на кириллицу — но только если получившееся слово есть во встроенном словаре (`cказал` → `сказал`, `Здорoво` → `Здорово`). Незнакомые слова, латинские названия и аббревиатуры не трогаются. Правило уровня B, его можно отключить, и оно учитывается в отчёте. Отдельного read-only списка «Замечания» нет.
+- **Имя файла при экспорте.** Если изменить «Название» в разделе «Метаданные», диалог «Собрать EPUB…» сразу предлагает новое название (теги `[...]`/`{...}` и недопустимые символы очищаются). Для книги из библиотеки старый EPUB в её папке при этом заменяется новым, чтобы у карточки остался один актуальный EPUB.
+- **Отчёт о правках (Markdown).** В панели правил раздела «Правки» есть кнопка **«Отчёт…»** (и пункт палитры команд «Сохранить отчёт о правках…»). Отчёт содержит профиль и сводку по категориям, таблицу глав, полный список правок «было → стало» с правилами и контекстом, отключённые правила и предупреждения о структуре исходника, а после сборки EPUB — блок «После сборки» с остаточными замечаниями (это подсказки, экспорт они не блокируют). Файл сохраняется как `<название> — правки.md` в папке книги; исходный файл книги не перезаписывается.
+- **Профиль правил запоминается для книги.** Если отключить часть правил в разделе «Правки», набор сохраняется для этой книги и применяется при следующем открытии. В панели правил показывается подсказка «Набор правил сохранён для этой книги» и ссылка **«Сбросить к стандартным»**. Новые правила из каталога включаются по умолчанию; при удалении книги из библиотеки её профиль удаляется.
+- **Удаление книг и отдельных форматов.** В контекстном меню «⋮» → «Удалить…» или кнопкой «Удалить» на панели выделения открывается диалог: можно удалить всю папку книги («Все файлы книги») или только выбранные типы — FB2 и/или EPUB. Удаляются все файлы выбранного типа в папке книги (включая дубли); остальные форматы и служебные файлы остаются. Если у книги не осталось ни FB2, ни EPUB, папка и карточка тоже удаляются. Всё перемещается в корзину Windows; оригиналы, из которых книги добавлялись, не затрагиваются. Кнопка **«Удалить все»** на панели выделения сразу удаляет все выбранные книги целиком — со всеми форматами и папками, без диалога выбора форматов.
+- **Нумерация книг в библиотеке.** В списочном виде в левом крайнем столбце показан номер книги в текущем списке. При поиске, смене среза, сортировки, фильтра или после обновления списка номера пересчитываются автоматически.
+- **Сортировка по колонкам в библиотеке.** В списочном виде клик по заголовку колонки сортирует книги; повторный клик меняет направление (▲/▼). Сортируются все колонки с данными: название, автор, серия, формат, обработано, язык, размер, изменён. Колонка «№» не сортирует. Выбор и направление сохраняются; в шапке остаётся селект сортировки и кнопка смены направления.
+- **Сборка и версия.** Версия — дата `YYYY.MM.DD`; она всегда вшита в exe и указана в его имени: `litagent-YYYY.MM.DD.exe`. В `build/bin` остаётся только один актуальный exe, в релизном архиве `litagent-YYYY.MM.DD-windows-amd64.zip` лежит тот же файл. Сборка одна — полная, с встроенными EPUBCheck и JRE; lite-варианта и приставок `full`/`lite` нет. Релиз на GitHub собирается тем же скриптом.
 
 ---
 
@@ -59,7 +72,7 @@
 ## ✨ Что нового в v1.6.0
 
 - **Обновлён набор шаблонов обложек.** Старые 8 JPG заменены на 76 новых
-  PNG-иллюстраций в папке `wallpaper/` (обычная и full-сборки уже с ними).
+  PNG-иллюстраций в папке `wallpaper/` (сборка уже с ними).
 - **Имя файла EPUB с шаблоном `дата-автор-название`** — отменено в v1.6.1
   (см. выше): Kindle показывал имя файла как название книги.
 
@@ -228,7 +241,7 @@ FB2 — основной формат рунета, но современные 
 ## ❓ FAQ
 
 **Как конвертировать FB2 в EPUB?**
-Скачайте `litagent.exe`, откройте FB2 или EPUB кнопкой «Открыть FB2/EPUB…», при желании просмотрите правки и метаданные, нажмите «Собрать EPUB…». Получившийся `.epub` откройте в любой читалке — KOReader, Kindle (через *Send to Kindle*), PocketBook и т. п.
+Запустите `litagent-YYYY.MM.DD.exe`, откройте FB2 или EPUB кнопкой «Открыть FB2/EPUB…», при желании просмотрите правки и метаданные, нажмите «Собрать EPUB…». Получившийся `.epub` откройте в любой читалке — KOReader, Kindle (через *Send to Kindle*), PocketBook и т. п.
 
 **Чем отличается от Calibre?**
 Calibre — большой комбайн-библиотека. litagent — узкий инструмент под сценарий «FB2/EPUB → корректный EPUB 3.3» с упором на **чистку русской и английской типографики** и **соответствие спецификации** (валидная навигация, сноски `epub:type`, отсутствие встроенного CSS). Он портативный (один `.exe`, без установки) и показывает каждую правку с возможностью отката. См. таблицу ниже.
@@ -254,6 +267,9 @@ Calibre — большой комбайн-библиотека. litagent — у�
 **Что с DRM-защищёнными EPUB?**
 Книги, где в `META-INF/encryption.xml` указана только обфускация шрифтов (IDPF/Adobe — например, Apple Enhanced Editions), открываются: текст в них не зашифрован, а шрифты при сборке не используются. Если зашифрован текст или другие ресурсы (настоящий DRM), приложение выдаст ошибку "файл защищён DRM". Работать можно только с легально приобретёнными книгами без такой защиты.
 
+**Есть ли ограничения на размер книги?**
+Для защиты от повреждённых и специально сформированных файлов litagent ограничивает размер: до 256 МБ на FB2/EPUB, до 64 МБ на одну запись внутри EPUB и до 256 МБ распакованных данных, а также не декодирует обложки больше 40 Мп. Обычные книги укладываются в эти лимиты с запасом; превышение даёт понятную ошибку вместо зависания или падения.
+
 ---
 
 ## litagent vs Calibre
@@ -276,9 +292,10 @@ Calibre — большой комбайн-библиотека. litagent — у�
 
 ## Как пользоваться
 
-1. Запустите `litagent.exe`. Откроется **«Библиотека»**: нажмите **«Добавить файлы…»**, **«Добавить папку…»** или перетащите файлы/папки с FB2 и EPUB в окно. Книги скопируются в папку библиотеки и разложатся по авторам; оригиналы останутся на месте. Папку библиотеки по умолчанию (`Документы\litagent Library`) создавать заранее не нужно.
-2. Найдите книгу поиском или срезом, кликните по карточке — она откроется в редакторе (если у книги есть EPUB, откроется он; FB2 доступен через «⋮» → «Открыть FB2 в редакторе»): слева карточка с названием, автором, языком, числом глав и правок, разделы переключаются в левой панели, клавишами `1–4` или через `Ctrl+K` (см. таблицу ниже). Книги с FB2 без EPUB можно сконвертировать прямо из библиотеки (чекбоксы → «Конвертировать в EPUB» или контекстное меню «⋮»): EPUB ляжет в папку книги рядом с FB2.
+1. Запустите `litagent-YYYY.MM.DD.exe`. Откроется **«Библиотека»**: нажмите **«Добавить файлы…»**, **«Добавить папку…»** или перетащите файлы/папки с FB2 и EPUB в окно. Книги скопируются в папку библиотеки и разложатся по авторам; оригиналы останутся на месте. Папку библиотеки по умолчанию (`Документы\litagent Library`) создавать заранее не нужно.
+2. Найдите книгу поиском или срезом, кликните по карточке — она откроется в редакторе (если у книги есть EPUB, откроется он; FB2 доступен через «⋮» → «Открыть FB2 в редакторе»): слева карточка с названием, автором, языком, числом глав и правок, разделы переключаются в левой панели, клавишами `1–4` или через `Ctrl+K` (см. таблицу ниже). Книги с FB2 без EPUB можно сконвертировать прямо из библиотеки (чекбоксы → «Конвертировать в EPUB» или контекстное меню «⋮»): EPUB ляжет в папку книги рядом с FB2. Удалить книгу (или несколько выбранных) можно из контекстного меню «⋮» → «Удалить…» или кнопкой «Удалить» на панели выделения — в диалоге выберите «Все файлы книги» или только FB2/EPUB; всё уезжает в корзину Windows. В списочном виде книги пронумерованы в левом столбце, а клик по заголовку колонки (кроме «№») сортирует список; повторный клик меняет направление.
 3. Когда результат устраивает — нажмите **«Собрать EPUB…»** и выберите, куда сохранить (диалог откроется в папке исходной книги; для книги из библиотеки предлагается её собственное имя `<имя>.epub` — перезапись EPUB этой книги, для остальных файлов — название из метаданных; имя можно изменить). Список библиотеки обновится сам.
+4. В разделе **«Правки»** кнопка **«Отчёт…»** сохраняет Markdown-отчёт о текущем прогоне (после сборки EPUB в нём появляется блок остаточных замечаний). Отключённые правила запоминаются для книги; вернуть все правила профиля — ссылка **«Сбросить к стандартным»** в панели правил.
 
 | Раздел | Что делает |
 |---|---|
@@ -293,7 +310,7 @@ Calibre — большой комбайн-библиотека. litagent — у�
 
 ### Обложки
 
-Рядом с `litagent.exe` лежит папка **`wallpaper`** — это шаблоны фонов. В комплекте идёт готовый набор из 76 PNG-иллюстраций: при сборке они автоматически копируются рядом с бинарником, так что генерация обложек работает сразу. Список меняется свободно: просто положите или удалите картинки (`.jpg`, `.png`, `.gif`, `.webp`).
+Рядом с exe лежит папка **`wallpaper`** — это шаблоны фонов. В комплекте идёт готовый набор из 76 PNG-иллюстраций: при сборке они автоматически копируются рядом с бинарником, так что генерация обложек работает сразу. Список меняется свободно: просто положите или удалите картинки (`.jpg`, `.png`, `.gif`, `.webp`).
 
 На вкладке **«Обложка»**:
 
@@ -319,18 +336,26 @@ Calibre — большой комбайн-библиотека. litagent — у�
 
 ## Сборка
 
-Требуется: **Go 1.25+**, **Node.js 18+**, **Wails CLI v2**.
+Требуется: **Go 1.25+**, **Node.js 18+**, **Wails CLI v2**, **JDK 21** (нужен `jlink` только для однократной подготовки встроенного EPUBCheck).
 WebView2 на Windows 11 уже встроен; на «чистых» системах его ставит установщик Edge/WebView2 Runtime.
 
 ```bash
 # 1. установить Wails CLI (один раз)
 go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
 
-# 2. собрать приложение
-wails build
+# 2. один раз подготовить встроенный EPUBCheck runtime (JRE + epubcheck.jar)
+powershell -ExecutionPolicy Bypass -File scripts/prepare-epubcheck-runtime.ps1
+
+# 3. собрать приложение (версия-дата подставится в exe автоматически)
+powershell -ExecutionPolicy Bypass -File scripts/build.ps1
+
+# вариант с релизным архивом dist/litagent-YYYY.MM.DD-windows-amd64.zip
+powershell -ExecutionPolicy Bypass -File scripts/build.ps1 -Archive
 ```
 
-Готовый бинарник появится в `build/bin/litagent.exe` (папка `wallpaper/` копируется рядом автоматически). Зависимости фронтенда (`npm install`) и сборку Svelte Wails выполняет сам.
+Готовый бинарник появится в `build/bin/litagent-YYYY.MM.DD.exe` (папка `wallpaper/` копируется рядом автоматически); это единственный exe в папке. Зависимости фронтенда (`npm install`) и сборку Svelte Wails выполняет сам. Сборка одна — полная: EPUBCheck и JRE всегда встроены в exe, отдельной lite-версии нет, приставок `full`/`lite` в названии exe и архива нет.
+
+Версия релиза — дата `YYYY.MM.DD` (например, `2026.12.29`). `scripts/build.ps1` всегда передаёт её в exe через `-ldflags "-X main.version=..."` и присваивает дату файлу; при сборке напрямую `wails build` без `-ldflags` версия всё равно подставляется как текущая дата, но канонический релизный бинарник собирает только скрипт. Релиз на GitHub (workflow `.github/workflows/release.yml`, пуш тега-даты или ручной запуск) использует тот же скрипт: в архиве `litagent-YYYY.MM.DD-windows-amd64.zip` лежит `litagent-YYYY.MM.DD.exe`.
 
 **Разработка** с горячей перезагрузкой интерфейса:
 
@@ -345,24 +370,33 @@ go build -o litagent-cli ./cmd/cli
 litagent-cli книга.fb2 [книга.epub]
 ```
 
+### Тесты
+
+```bash
+# Go: unit-тесты пакетов + E2E на синтетических книгах и временной библиотеке
+go test ./... -count=1
+go vet ./...
+go run honnef.co/go/tools/cmd/staticcheck@latest ./...
+go run golang.org/x/tools/cmd/deadcode@latest -test ./...
+
+cd frontend
+npm test                    # unit-тесты чистой логики библиотеки
+npm run check               # svelte-check
+npm run test:e2e            # Playwright: сборка frontend + UI-сценарии с моком Wails
+```
+
+Для Playwright один раз установите браузер: `npx playwright install chromium`.
+E2E-тесты Go работают только с временными копиями и `testdata/`; реальная библиотека не затрагивается.
+Playwright проверяет интерфейс (сортировка, удаление, экспорт, отчёт и правила) через фиктивный Wails-мост,
+а реальные файловые операции и EPUB проверяются Go-E2E.
+
 ### Проверка EPUB (EPUBCheck)
 
 Полная проверка официальным валидатором **EPUBCheck 5.3.0** — кнопка
-«Проверить EPUB…». Есть две сборки:
-
-```bash
-# lite: ~18 МБ, проверка работает, если в системе есть Java и epubcheck.jar
-wails build
-
-# full: ~85 МБ, JRE и EPUBCheck вшиты в exe, Java не нужна
-powershell -ExecutionPolicy Bypass -File scripts/prepare-epubcheck-runtime.ps1
-wails build -tags epubcheck
-```
-
-lite ищет `java` в PATH и `epubcheck.jar` по пути из `LITAGENT_EPUBCHECK`
-или в `tools/epubcheck/` рядом с exe. Без них кнопка сообщает, что проверка
-недоступна; сборка книги при этом работает как обычно.
-Runtime собирается из JDK через `jlink` и не хранится в репозитории.
+«Проверить EPUB…». JRE и `epubcheck.jar` всегда встроены в exe (примерно 85 МБ),
+системная Java не нужна. Runtime собирается из JDK через `jlink` скриптом
+`scripts/prepare-epubcheck-runtime.ps1` в `core/epubcheck/epubcheck-runtime.zip`
+(файл не коммитится, но обязателен для сборки и тестов).
 Лицензии вшитых компонентов — в [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).
 
 Если проверка нашла проблемы, под отчётом есть кнопка **«Исправить
@@ -397,11 +431,17 @@ Why: FB2 is the dominant Russian-language e-book format, but most readers do not
 
 **Export fix (v1.6.2):** books with a chapter that has no title no longer fail the export self-check (the synthetic "Без названия" TOC label is no longer imported as a real heading). Built EPUBs also carry a `litagent:processed` metadata stamp (version + date).
 
+**Release 2026.12.29 — export file name, column sorting and format deletion:** after editing the title in "Метаданные", the "Собрать EPUB…" dialog suggests the new title (for a library book the old EPUB in its folder is replaced by the new one). Library list column headers sort the list on click and toggle the direction on a second click (every data column except "№"). The delete dialog can remove either the whole book folder or only selected file types (all FB2 and/or EPUB files of the selected books); if no FB2/EPUB remains, the card and folder are removed too, and everything goes to the Windows Recycle Bin.
+
+**Proofreading report and per-book rule profile (2026.12.29):** a new `mixed-script` rule fixes Latin lookalikes inside Russian words when the corrected word is in the embedded dictionary (`cказал` → `сказал`); it appears in the "Правки" list like any other rule and can be switched off. The "Отчёт…" button saves a Markdown report (profile, chapter table, full before → after list, disabled rules, lint warnings, and residual notices after EPUB export). Disabled rules are remembered per book; "Сбросить к стандартным" restores every rule of the profile, and deleting a library book also removes its saved rule set.
+
+**Library deletion and numbering (2026.12.29):** a book can be removed from the "⋮" context menu ("Удалить…") or several selected books via the "Удалить" button on the selection bar, after a confirmation dialog listing the books. The whole book folder (FB2, EPUB, `metadata.opf`, `cover.jpg`) is moved to the Windows Recycle Bin; originals are untouched, an emptied author folder is removed and the list/index refresh immediately. In list view books are numbered in the leftmost column, and the numbers are recalculated whenever the visible list changes.
+
 **Library (v1.7.0):** the app starts in Library mode with a managed storage. Add files/folders (or drop them into the window); they are copied into `Documents\litagent Library` (or `Library` next to the exe) and arranged as `Author\Title (id)\`, keeping all formats, `metadata.opf` and `cover.jpg` together. No folder picker is needed; originals are untouched. A book is one card with formats (EPUB is opened by default, FB2 via the "⋮" menu). `Need conversion` means FB2 without EPUB; batch conversion writes the EPUB into the book folder and never overwrites an existing one. The editor's "Save EPUB" dialog starts in the source book's folder and suggests the book's own `<name>.epub`, so exporting a library book overwrites its EPUB and the library card refreshes right away. The list also re-syncs on return from the editor, on window focus, and after conversion/fix; unreadable files are rejected on import. App settings/cache live in `%LOCALAPPDATA%\litagent\library\` (`LITAGENT_DATA` override); the library root can be overridden with `LITAGENT_LIBRARY`.
 
 **Note:** input formats are **FB2 and EPUB**. The typography engine detects the book language and applies Russian or English rules (or only common safe rules for other languages). Additional input formats (TXT/DOCX) are on the roadmap but not yet implemented. DRM-protected EPUBs are not supported.
 
-**Download:** grab `litagent.exe` from the [Releases page](https://github.com/cherlx/litagent/releases/latest), unzip, and run. The binary is unsigned, so Windows SmartScreen may warn — click **"More info" → "Run anyway"**. Or build it yourself (see *Сборка* above).
+**Download:** grab `litagent-YYYY.MM.DD-windows-amd64.zip` from the [Releases page](https://github.com/cherlx/litagent/releases/latest), unzip, and run `litagent-YYYY.MM.DD.exe`. The binary is unsigned, so Windows SmartScreen may warn — click **"More info" → "Run anyway"**. Or build it yourself (see *Сборка* above).
 
 </details>
 

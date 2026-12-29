@@ -1,17 +1,19 @@
 <script lang="ts">
   import Icon from "../lib/Icon.svelte";
   import { tip } from "../lib/tooltip";
-  import type { SortKey } from "../lib/library";
+  import type { SortDir, SortKey } from "../lib/library";
 
   export let title: string;
   export let subtitle: string;
   export let search: string;
   export let sort: SortKey;
+  export let sortDir: SortDir;
   export let viewMode: "grid" | "list";
   export let showBooksControls: boolean;
   export let scanning: boolean;
   export let onSearch: (v: string) => void;
   export let onSort: (v: SortKey) => void;
+  export let onSortDir: () => void;
   export let onViewMode: (v: "grid" | "list") => void;
   export let onRescan: () => void;
   export let onAddFiles: () => void;
@@ -22,6 +24,9 @@
     { value: "title", label: "по названию" },
     { value: "author", label: "по автору" },
     { value: "series", label: "по серии" },
+    { value: "format", label: "по формату" },
+    { value: "processed", label: "по обработке" },
+    { value: "lang", label: "по языку" },
     { value: "mtime", label: "по дате файла" },
     { value: "added", label: "недавние поступления" },
     { value: "size", label: "по размеру" },
@@ -68,6 +73,13 @@
             <option value={o.value}>{o.label}</option>
           {/each}
         </select>
+        <button
+          type="button"
+          class="icon-btn bordered sort-dir"
+          aria-label={sortDir === "asc" ? "Сортировка по возрастанию" : "Сортировка по убыванию"}
+          use:tip={sortDir === "asc" ? "По возрастанию · нажмите для убывания" : "По убыванию · нажмите для возрастания"}
+          on:click={onSortDir}
+        >{sortDir === "asc" ? "↑" : "↓"}</button>
       </div>
       <div class="seg" role="group" aria-label="Вид">
         <button type="button" aria-pressed={viewMode === "grid"} aria-label="Сетка" use:tip={"Показывать обложками"} on:click={() => onViewMode("grid")}>

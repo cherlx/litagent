@@ -26,6 +26,10 @@ export function Export() {
   return window['go']['main']['App']['Export']();
 }
 
+export function ExportReport() {
+  return window['go']['main']['App']['ExportReport']();
+}
+
 export function FixEPUB(arg1) {
   return window['go']['main']['App']['FixEPUB'](arg1);
 }
@@ -56,6 +60,14 @@ export function LibraryConvertCancel() {
 
 export function LibraryCover(arg1) {
   return window['go']['main']['App']['LibraryCover'](arg1);
+}
+
+export function LibraryDelete(arg1) {
+  return window['go']['main']['App']['LibraryDelete'](arg1);
+}
+
+export function LibraryDeleteFiles(arg1, arg2) {
+  return window['go']['main']['App']['LibraryDeleteFiles'](arg1, arg2);
 }
 
 export function LibraryImport(arg1) {
@@ -116,6 +128,10 @@ export function PreviewPage(arg1) {
 
 export function Reload(arg1) {
   return window['go']['main']['App']['Reload'](arg1);
+}
+
+export function ResetRuleSet() {
+  return window['go']['main']['App']['ResetRuleSet']();
 }
 
 export function SetCoverPlate(arg1) {

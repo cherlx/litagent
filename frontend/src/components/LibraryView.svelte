@@ -5,6 +5,8 @@
     LibraryChangeRoot,
     LibraryConvert,
     LibraryConvertCancel,
+    LibraryDelete,
+    LibraryDeleteFiles,
     LibraryImport,
     LibraryImportCancel,
     LibraryPickFiles,
@@ -24,6 +26,7 @@
   import LibraryImportView from "./LibraryImport.svelte";
   import BookCover from "./BookCover.svelte";
   import ConvertDialog from "./ConvertDialog.svelte";
+  import DeleteDialog from "./DeleteDialog.svelte";
   import { tip } from "../lib/tooltip";
   import { pushToast } from "../lib/toasts";
   import type { Theme } from "../lib/theme";
@@ -37,19 +40,24 @@
     fmtSize,
     formatLabels,
     formatPath,
+    formatSort,
     initials,
     isBookSlice,
     isProcessed,
     needsConvert,
     norm,
+    parseSort,
     plural,
     primaryPath,
     processedTip,
+    SORT_DEFAULT_DIR,
+    sortBooks,
     type ConvertDone,
     type ConvertPhase,
     type ConvertProgress,
     type ConvertResult,
     type ConvertStatus,
+    type DeleteChoice,
     type ImportDone,
     type ImportProgress,
     type LibBook,
@@ -57,6 +65,7 @@
     type ScanDone,
     type ScanProgress,
     type SliceKey,
+    type SortDir,
     type SortKey,
   } from "../lib/library";
 
@@ -79,7 +88,8 @@
   };
 
   let viewMode: "grid" | "list" = "grid";
-  let sort: SortKey = "title";
+  let sortKey: SortKey = "title";
+  let sortDir: SortDir = "asc";
   let slice: SliceKey = "all";
   let search = "";
   let filterAuthor: string | null = null;
@@ -100,6 +110,9 @@
     cancelled: boolean;
   } | null = null;
 
+  let del: { books: LibBook[]; busy: boolean } | null = null;
+  let deletingAll = false;
+
   let ctx: { book: LibBook; left: number; top: number } | null = null;
   let wasActive = false;
   let winW = 1280;
@@ -109,6 +122,7 @@
 
   type ColDef = { key: string; label: string; w: number; min: number; resizable: boolean; hideNarrow?: boolean };
   const DEFAULT_COLS: ColDef[] = [
+    { key: "num", label: "№", w: 34, min: 26, resizable: false },
     { key: "pick", label: "", w: 30, min: 24, resizable: false },
     { key: "thumb", label: "", w: 44, min: 36, resizable: false },
     { key: "title", label: "Название", w: 300, min: 150, resizable: true },
@@ -243,7 +257,9 @@
       stats = st.stats || stats;
       if (applyPrefs || !filtersLoaded) {
         viewMode = st.view === "list" ? "list" : "grid";
-        sort = validSort(st.sort);
+        const sp = parseSort(st.sort);
+        sortKey = sp.key;
+        sortDir = sp.dir;
         filtersLoaded = true;
       }
       const ids = new Set(books.map((b) => b.id));
@@ -273,7 +289,7 @@
     if (syncTimer) clearTimeout(syncTimer);
     syncTimer = setTimeout(() => {
       syncTimer = null;
-      if (active && ready && document.visibilityState === "visible" && !scanning && !importing && !convert && !openingFiles) {
+      if (active && ready && document.visibilityState === "visible" && !scanning && !importing && !convert && !del && !openingFiles) {
         void syncNow();
       }
     }, 350);
@@ -283,15 +299,8 @@
     if (document.visibilityState === "visible") scheduleSync();
   }
 
-  function validSort(s: string): SortKey {
-    switch (s) {
-      case "author": case "series": case "mtime": case "added": case "size": return s;
-      default: return "title";
-    }
-  }
-
   function persistPrefs(): void {
-    LibrarySetPrefs(viewMode, sort).catch(() => {});
+    LibrarySetPrefs(viewMode, formatSort({ key: sortKey, dir: sortDir })).catch(() => {});
   }
 
   function setViewMode(v: "grid" | "list"): void {
@@ -299,7 +308,23 @@
     persistPrefs();
   }
   function setSort(v: SortKey): void {
-    sort = v;
+    if (v !== sortKey) {
+      sortKey = v;
+      sortDir = SORT_DEFAULT_DIR[v];
+    }
+    persistPrefs();
+  }
+  function toggleSortDir(): void {
+    sortDir = sortDir === "asc" ? "desc" : "asc";
+    persistPrefs();
+  }
+  function sortByColumn(v: SortKey): void {
+    if (v === sortKey) {
+      sortDir = sortDir === "asc" ? "desc" : "asc";
+    } else {
+      sortKey = v;
+      sortDir = SORT_DEFAULT_DIR[v];
+    }
     persistPrefs();
   }
   function onSearchChange(v: string): void {
@@ -465,31 +490,21 @@
     return true;
   }
 
-  function sortBooks(list: LibBook[], by: SortKey): LibBook[] {
-    const arr = list.slice();
-    arr.sort((a, b) => {
-      switch (by) {
-        case "author":
-          return authorOf(a).localeCompare(authorOf(b), "ru") || a.title.localeCompare(b.title, "ru");
-        case "series":
-          return (a.series || "яяя").localeCompare(b.series || "яяя", "ru") ||
-            (Number(a.seriesNum) || 0) - (Number(b.seriesNum) || 0) ||
-            a.title.localeCompare(b.title, "ru");
-        case "mtime":
-        case "added":
-          return b.modTime - a.modTime || a.title.localeCompare(b.title, "ru");
-        case "size":
-          return b.size - a.size || a.title.localeCompare(b.title, "ru");
-        default:
-          return a.title.localeCompare(b.title, "ru");
-      }
-    });
-    return arr;
-  }
+  // Columns with a data sort key; №, checkbox, cover and actions are not sortable.
+  const SORTABLE_COLS: Record<string, SortKey> = {
+    title: "title",
+    author: "author",
+    series: "series",
+    format: "format",
+    processed: "processed",
+    lang: "lang",
+    size: "size",
+    modified: "mtime",
+  };
 
   $: q = norm(search);
-  $: visible = sortBooks(books.filter((b) => bookVisible(b, slice, filterAuthor, filterSeries, q)), sort);
-  $: limitKey = [slice, filterAuthor, filterSeries, search, sort, viewMode].join("|");
+  $: visible = sortBooks(books.filter((b) => bookVisible(b, slice, filterAuthor, filterSeries, q)), sortKey, sortDir);
+  $: limitKey = [slice, filterAuthor, filterSeries, search, sortKey, sortDir, viewMode].join("|");
   let lastLimitKey = "";
   $: if (limitKey !== lastLimitKey) {
     lastLimitKey = limitKey;
@@ -631,6 +646,72 @@
     if (out) await reveal(out);
   }
 
+  /* ---------- удаление ---------- */
+
+  function askDelete(list: LibBook[]): void {
+    if (!list.length || deletingAll || scanning || importing || convert || del) return;
+    closeCtx();
+    del = { books: [...list], busy: false };
+  }
+  function pushBooksDeleted(deleted: number, errors: string[]): void {
+    if (errors.length) {
+      pushToast(`Удалено книг: ${deleted}, ошибок: ${errors.length}. ${errors[0]}`, "err");
+    } else {
+      pushToast(`Удалено книг: ${deleted}`, "ok");
+    }
+  }
+  // deleteSelectedCompletely is the quick bulk action: every selected book is
+  // removed with all its formats and its folder, without the format dialog.
+  async function deleteSelectedCompletely(): Promise<void> {
+    if (!selectedBooks.length || deletingAll || scanning || importing || convert || del) return;
+    const targets = [...selectedBooks];
+    deletingAll = true;
+    try {
+      const res = await LibraryDelete(targets.map((b) => b.path));
+      clearCoverCache();
+      await reloadState();
+      pushBooksDeleted(res.deleted || 0, res.errors || []);
+    } catch (e) {
+      pushToast("Не удалось удалить: " + errorText(e), "err");
+    } finally {
+      deletingAll = false;
+    }
+  }
+  async function confirmDelete(choice: DeleteChoice): Promise<void> {
+    if (!del || del.busy) return;
+    const targets = del.books;
+    del = { ...del, busy: true };
+    try {
+      if (choice.mode === "formats") {
+        const res = await LibraryDeleteFiles(targets.map((b) => b.path), choice.kinds);
+        const errors = res.errors || [];
+        del = null;
+        clearCoverCache();
+        await reloadState();
+        if (errors.length) {
+          pushToast(`Удалено файлов: ${res.deleted || 0}, ошибок: ${errors.length}. ${errors[0]}`, "err");
+        } else {
+          let msg = `Удалено файлов: ${res.deleted || 0}`;
+          if (res.booksRemoved) msg += `, карточек удалено: ${res.booksRemoved}`;
+          pushToast(msg, "ok");
+        }
+      } else {
+        const res = await LibraryDelete(targets.map((b) => b.path));
+        del = null;
+        clearCoverCache();
+        await reloadState();
+        pushBooksDeleted(res.deleted || 0, res.errors || []);
+      }
+    } catch (e) {
+      if (del) del = { ...del, busy: false };
+      pushToast("Не удалось удалить: " + errorText(e), "err");
+    }
+  }
+  function closeDelete(): void {
+    if (del?.busy) return;
+    del = null;
+  }
+
   /* ---------- контекстное меню ---------- */
 
   function openCtx(event: MouseEvent, book: LibBook): void {
@@ -638,7 +719,7 @@
     const r = (event.currentTarget as HTMLElement).getBoundingClientRect();
     const mw = 248;
     const extra = needsConvert(book) ? 34 : 0;
-    const mh = 300 + extra;
+    const mh = 334 + extra;
     let left = Math.min(r.right - mw + 6, window.innerWidth - mw - 8);
     left = Math.max(8, left);
     let top = r.bottom + 6;
@@ -648,7 +729,7 @@
   function closeCtx(): void {
     ctx = null;
   }
-  function ctxAction(action: "open" | "preview" | "convert" | "check" | "reveal" | "select" | "open-fb2", event?: MouseEvent): void {
+  function ctxAction(action: "open" | "preview" | "convert" | "check" | "reveal" | "select" | "open-fb2" | "delete", event?: MouseEvent): void {
     if (event) event.stopPropagation();
     if (!ctx) return;
     const b = ctx.book;
@@ -659,6 +740,7 @@
     else if (action === "convert") openConvert([b]);
     else if (action === "reveal") reveal(b.path);
     else if (action === "select") toggleSelect(b.id);
+    else if (action === "delete") askDelete([b]);
   }
 
   /* ---------- клавиатура ---------- */
@@ -672,6 +754,11 @@
   function onKeydown(e: KeyboardEvent): void {
     if (!active || modalOpen) return;
     if (e.key === "Escape") {
+      if (del) {
+        closeDelete();
+        e.preventDefault();
+        return;
+      }
       if (convert) {
         if (convert.phase === "progress") cancelConvert();
         else closeConvert();
@@ -689,7 +776,7 @@
       }
       return;
     }
-    if (convert) return;
+    if (convert || del) return;
     if (e.key === "/" && !isTyping(e.target)) {
       e.preventDefault();
       searchInput?.focus();
@@ -895,13 +982,15 @@
           title={topTitle}
           subtitle={topSub}
           {search}
-          {sort}
+          sort={sortKey}
+          {sortDir}
           {viewMode}
           showBooksControls={bookMode}
           scanning={!!scanning}
           bind:searchInput
           onSearch={onSearchChange}
           onSort={setSort}
+          onSortDir={toggleSortDir}
           onViewMode={setViewMode}
           onRescan={startScan}
           onAddFiles={pickFiles}
@@ -921,8 +1010,30 @@
             <button type="button" class="link" use:tip={"Снять выделение (Esc)"} on:click={clearSelection}>Снять выбор</button>
             <button
               type="button"
+              class="btn btn-sm btn-danger-ghost"
+              disabled={deletingAll}
+              use:tip={"Удалить выбранные книги или файлы выбранных форматов…"}
+              on:click={() => askDelete(selectedBooks)}
+            >
+              <Icon name="trash" size={14} />Удалить{selectedCount > 1 ? ` (${selectedCount})` : ""}
+            </button>
+            <button
+              type="button"
+              class="btn btn-sm btn-danger"
+              disabled={deletingAll}
+              use:tip={"Удалить все выбранные книги целиком: все форматы и папки, в корзину Windows"}
+              on:click={deleteSelectedCompletely}
+            >
+              {#if deletingAll}
+                <span class="spinner" style="width:12px;height:12px"></span>Удаление…
+              {:else}
+                <Icon name="trash" size={14} />Удалить все
+              {/if}
+            </button>
+            <button
+              type="button"
               class="btn btn-sm btn-primary"
-              disabled={selectedConvertible.length === 0}
+              disabled={deletingAll || selectedConvertible.length === 0}
               use:tip={selectedConvertible.length > 0 ? "Сконвертировать выбранные книги в EPUB в их папки" : "Среди выбранных нет книг, которым нужна конвертация"}
               on:click={convertSelected}
             >
@@ -1049,8 +1160,27 @@
               <div class="book-list" class:narrow>
                 <div class="bl-head" style="grid-template-columns: {gridTemplate}">
                   {#each activeCols as col, idx (col.key)}
-                    <span class="h-{col.key}" class:num={col.key === "size"}>
-                      {col.label}
+                    {@const sk = SORTABLE_COLS[col.key]}
+                    <span class="h-{col.key}" class:num={col.key === "size" || col.key === "num"}>
+                      {#if sk}
+                        <button
+                          type="button"
+                          class="col-sort"
+                          class:active={sortKey === sk}
+                          aria-label={`Сортировать по колонке «${col.label}»`}
+                          use:tip={sortKey === sk
+                            ? `Сортировка по «${col.label}»: ${sortDir === "asc" ? "по возрастанию" : "по убыванию"} · клик — сменить направление`
+                            : `Сортировать по колонке «${col.label}»`}
+                          on:click={() => sortByColumn(sk)}
+                        >
+                          <span>{col.label}</span>
+                          {#if sortKey === sk}
+                            <span class="sort-ind" aria-hidden="true">{sortDir === "asc" ? "▲" : "▼"}</span>
+                          {/if}
+                        </button>
+                      {:else}
+                        {col.label}
+                      {/if}
                       {#if col.resizable && idx < activeCols.length - 1}
                         <span
                           class="col-resizer"
@@ -1066,7 +1196,7 @@
                     </span>
                   {/each}
                 </div>
-                {#each shownBooks as b (b.id)}
+                {#each shownBooks as b, idx (b.id)}
                   <div
                     class="bl-row"
                     class:picked={isPicked(b.id)}
@@ -1077,6 +1207,7 @@
                     on:click={() => onOpenBook(primaryPath(b), "open")}
                     on:keydown={(e) => { if (e.key === "Enter") onOpenBook(primaryPath(b), "open"); }}
                   >
+                    <div class="bl-cell num bl-num" data-book-number={idx + 1}>{idx + 1}</div>
                     <label class="pick" use:tip={isPicked(b.id) ? "Снять выделение" : "Выбрать книгу"} on:click|stopPropagation>
                       <input
                         type="checkbox"
@@ -1203,6 +1334,7 @@
         <button type="button" class="ctx-item" on:click={(e) => ctxAction("check", e)}><Icon name="shield" size={15} />Проверить EPUBCheck…</button>
       {/if}
       <button type="button" class="ctx-item" on:click={(e) => ctxAction("reveal", e)}><Icon name="folder-open" size={15} />Показать в проводнике</button>
+      <button type="button" class="ctx-item danger" on:click={(e) => ctxAction("delete", e)}><Icon name="trash" size={15} />Удалить…</button>
       <div class="ctx-sep"></div>
       <button type="button" class="ctx-item" on:click={(e) => ctxAction("select", e)}>
         <Icon name={isPicked(ctx.book.id) ? "x" : "check"} size={15} />{isPicked(ctx.book.id) ? "Снять выделение" : "Выбрать книгу"}
@@ -1222,5 +1354,9 @@
       onCancel={cancelConvert}
       onReveal={revealConvertResult}
     />
+  {/if}
+
+  {#if del}
+    <DeleteDialog books={del.books} busy={del.busy} onCancel={closeDelete} onConfirm={(choice) => confirmDelete(choice)} />
   {/if}
 </div>

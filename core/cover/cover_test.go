@@ -2,6 +2,8 @@ package cover
 
 import (
 	"bytes"
+	"encoding/binary"
+	"hash/crc32"
 	"image"
 	"image/color"
 	"image/jpeg"
@@ -10,6 +12,34 @@ import (
 	"path/filepath"
 	"testing"
 )
+
+func TestDecodeImageRejectsHugeDimensions(t *testing.T) {
+	var buf bytes.Buffer
+	buf.Write([]byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'})
+	ihdr := make([]byte, 13)
+	binary.BigEndian.PutUint32(ihdr[0:4], 20000)
+	binary.BigEndian.PutUint32(ihdr[4:8], 20000)
+	ihdr[8] = 8
+	writeChunk := func(typ string, data []byte) {
+		var l [4]byte
+		binary.BigEndian.PutUint32(l[:], uint32(len(data)))
+		buf.Write(l[:])
+		buf.WriteString(typ)
+		buf.Write(data)
+		var c [4]byte
+		binary.BigEndian.PutUint32(c[:], crc32.ChecksumIEEE(append([]byte(typ), data...)))
+		buf.Write(c[:])
+	}
+	writeChunk("IHDR", ihdr)
+	writeChunk("IEND", nil)
+	path := filepath.Join(t.TempDir(), "huge.png")
+	if err := os.WriteFile(path, buf.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := decodeImage(path); err == nil {
+		t.Fatal("decodeImage accepted an image with 400 MP")
+	}
+}
 
 // writePNG creates a solid-colour PNG template of size w×h.
 func writePNG(t *testing.T, path string, w, h int, c color.Color) {

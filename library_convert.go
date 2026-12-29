@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -9,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"litagent/core/epub"
 	"litagent/core/fb2"
 	"litagent/core/library"
 	"litagent/core/model"
@@ -20,12 +18,7 @@ import (
 // Each EPUB is written into the same book folder as its FB2 source and becomes
 // another format of that book. Books that already have EPUB are skipped.
 func (a *App) LibraryConvert(paths []string) error {
-	clean := make([]string, 0, len(paths))
-	for _, p := range paths {
-		if p = strings.TrimSpace(p); p != "" {
-			clean = append(clean, p)
-		}
-	}
+	clean := cleanLibraryPaths(paths)
 	if len(clean) == 0 {
 		return fmt.Errorf("не выбрано ни одной книги")
 	}
@@ -35,9 +28,9 @@ func (a *App) LibraryConvert(paths []string) error {
 		rt.mu.Unlock()
 		return fmt.Errorf("конвертация уже идёт")
 	}
-	if rt.scanning || rt.importing {
+	if rt.scanning || rt.importing || rt.deleting {
 		rt.mu.Unlock()
-		return fmt.Errorf("дождитесь окончания сканирования или импорта")
+		return fmt.Errorf("дождитесь окончания сканирования, импорта или удаления")
 	}
 	store := rt.ensureStoreLocked()
 	root, err := rt.resolveRootLocked()
@@ -76,16 +69,28 @@ func (a *App) LibraryConvertCancel() error {
 }
 
 func (a *App) runLibraryConvert(ctx context.Context, store *library.Store, root string, paths []string) {
-	// Refresh the cached index first so books that gained an EPUB outside
-	// litagent are skipped instead of failing on an existing file.
-	a.runLibraryScan(context.Background(), store, root, false, nil)
-	entries, _ := store.LoadEntries(root)
-	books := library.Aggregate(entries)
-	bookByFB2 := map[string]library.Book{}
-	for _, b := range books {
+	// Refresh the cached index first: conversion is only allowed for FB2 files
+	// the scan currently sees in the managed library, and books that gained an
+	// EPUB outside litagent are skipped instead of failing on an existing file.
+	knownBooks, scanErr := a.scanLibraryBooks(store, root)
+	if scanErr != nil {
+		results := make([]LibraryConvertResult, 0, len(paths))
+		for _, p := range paths {
+			title := strings.TrimSuffix(filepath.Base(p), filepath.Ext(p))
+			results = append(results, LibraryConvertResult{Path: p, Title: title, Status: "error", Error: scanErr.Error()})
+		}
+		a.emitLibraryEvent(eventLibraryConvertDone, LibraryConvertDone{Results: results})
+		return
+	}
+	type fb2Book struct {
+		book library.Book
+		path string
+	}
+	bookByFB2 := map[string]fb2Book{}
+	for _, b := range knownBooks {
 		for _, f := range b.Formats {
 			if f.Format == library.FormatFB2 {
-				bookByFB2[f.Path] = b
+				bookByFB2[pathKey(f.Path)] = fb2Book{book: b, path: f.Path}
 			}
 		}
 	}
@@ -96,9 +101,9 @@ func (a *App) runLibraryConvert(ctx context.Context, store *library.Store, root 
 	converted := 0
 	for i, p := range paths {
 		title := strings.TrimSuffix(filepath.Base(p), filepath.Ext(p))
-		book, known := bookByFB2[p]
-		if known && book.Title != "" {
-			title = book.Title
+		ref, known := bookByFB2[pathKey(p)]
+		if known && ref.book.Title != "" {
+			title = ref.book.Title
 		}
 		if ctx.Err() != nil {
 			cancelled = true
@@ -121,13 +126,19 @@ func (a *App) runLibraryConvert(ctx context.Context, store *library.Store, root 
 			emitProgress("skipped", "", "", i+1)
 			continue
 		}
-		if known && book.HasFormat(library.FormatEPUB) {
+		if !known {
+			msg := "FB2 не найдена в библиотеке: " + filepath.Base(p)
+			results = append(results, LibraryConvertResult{Path: p, Title: title, Status: "error", Error: msg})
+			emitProgress("error", "", msg, i+1)
+			continue
+		}
+		if ref.book.HasFormat(library.FormatEPUB) {
 			results = append(results, LibraryConvertResult{Path: p, Title: title, Status: "skipped"})
 			emitProgress("skipped", "", "", i+1)
 			continue
 		}
 		emitProgress("converting", "", "", i)
-		outPath, convTitle, err := convertFB2ToEPUB(ctx, p)
+		outPath, convTitle, err := convertFB2ToEPUB(ctx, ref.path)
 		if err != nil {
 			if errors.Is(err, context.Canceled) || ctx.Err() != nil {
 				cancelled = true
@@ -160,22 +171,20 @@ func convertFB2ToEPUB(ctx context.Context, src string) (outPath, title string, e
 	if err := ctx.Err(); err != nil {
 		return "", "", err
 	}
-	raw, err := os.ReadFile(src)
+	in, err := os.Open(src)
 	if err != nil {
 		return "", "", err
 	}
-	book, err := fb2.Parse(bytes.NewReader(raw))
+	book, err := fb2.Parse(in)
+	in.Close()
 	if err != nil {
 		return "", "", fmt.Errorf("разбор FB2: %w", err)
 	}
 	model.PrepareHeadings(book)
 	rules.DefaultEngineFor(rules.DetectLang(book)).Run(book)
 
-	var buf bytes.Buffer
-	if err := epub.Build(book, epub.Options{Version: version}, &buf); err != nil {
-		return "", "", fmt.Errorf("сборка EPUB: %w", err)
-	}
-	if err := selfCheck(book, buf.Bytes()); err != nil {
+	rawEPUB, _, err := buildEPUB(book)
+	if err != nil {
 		return "", "", err
 	}
 	if err := ctx.Err(); err != nil {
@@ -192,7 +201,7 @@ func convertFB2ToEPUB(ctx context.Context, src string) (outPath, title string, e
 	if _, statErr := os.Stat(out); statErr == nil {
 		return "", "", fmt.Errorf("EPUB уже существует: %s", base+".epub")
 	}
-	if err := writeFileAtomic(out, buf.Bytes()); err != nil {
+	if err := writeFileAtomic(out, rawEPUB); err != nil {
 		return "", "", err
 	}
 	return out, title, nil

@@ -14,6 +14,8 @@ export function CoverInfo():Promise<main.CoverInfoView>;
 
 export function Export():Promise<string>;
 
+export function ExportReport():Promise<string>;
+
 export function FixEPUB(arg1:string):Promise<void>;
 
 export function GenerateCover(arg1:boolean):Promise<string>;
@@ -29,6 +31,10 @@ export function LibraryConvert(arg1:Array<string>):Promise<void>;
 export function LibraryConvertCancel():Promise<void>;
 
 export function LibraryCover(arg1:string):Promise<string>;
+
+export function LibraryDelete(arg1:Array<string>):Promise<main.LibraryDeleteDone>;
+
+export function LibraryDeleteFiles(arg1:Array<string>,arg2:Array<string>):Promise<main.LibraryDeleteFilesDone>;
 
 export function LibraryImport(arg1:Array<string>):Promise<void>;
 
@@ -59,6 +65,8 @@ export function PreviewInfo():Promise<main.PreviewInfoView>;
 export function PreviewPage(arg1:number):Promise<main.PreviewPageView>;
 
 export function Reload(arg1:Array<string>):Promise<main.LoadResult>;
+
+export function ResetRuleSet():Promise<main.LoadResult>;
 
 export function SetCoverPlate(arg1:boolean):Promise<void>;
 

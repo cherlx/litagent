@@ -4,7 +4,9 @@
     Open,
     OpenPath,
     Reload,
+    ResetRuleSet,
     Export,
+    ExportReport,
     PreviewInfo,
     PreviewPage,
     CoverInfo,
@@ -454,14 +456,59 @@
     result.rules.some((r) => enabled.has(r.id)) &&
     result.rules.some((r) => !enabled.has(r.id));
 
+  // Persist the metadata form before an export/report: the form saves on change
+  // (blur), which may not have fired yet when Export is triggered (e.g. Ctrl+E
+  // while the title input still has focus).
+  async function flushMeta(): Promise<void> {
+    if (!meta) return;
+    await SetMetadata(meta);
+  }
+
   async function exportEpub() {
     if (loading || !result) return;
     loading = true;
     errorMsg = "";
     statusMsg = "";
     try {
+      await flushMeta();
       const out = await Export();
       if (out) statusMsg = "Сохранено: " + out;
+    } catch (e) {
+      errorMsg = String(e);
+    } finally {
+      loading = false;
+    }
+  }
+
+  async function exportReport() {
+    if (loading || !result) return;
+    loading = true;
+    errorMsg = "";
+    statusMsg = "";
+    try {
+      await flushMeta();
+      const out = await ExportReport();
+      if (out) statusMsg = "Отчёт сохранён: " + out;
+    } catch (e) {
+      errorMsg = String(e);
+    } finally {
+      loading = false;
+    }
+  }
+
+  async function resetRules() {
+    if (loading || !result) return;
+    loading = true;
+    errorMsg = "";
+    statusMsg = "";
+    try {
+      const r = await ResetRuleSet();
+      if (r) {
+        result = r;
+        enabled = new Set(r.rules.filter((x) => x.enabled).map((x) => x.id));
+        filterRule = null;
+      }
+      statusMsg = "Набор правил сброшен к стандартным";
     } catch (e) {
       errorMsg = String(e);
     } finally {
@@ -517,6 +564,7 @@
     { id: "back-lib", title: "← Библиотека", icon: "chev-left", hint: "", enabled: true },
     { id: "open", title: "Открыть другую книгу…", icon: "folder-open", hint: "Ctrl+O", enabled: !loading },
     { id: "export", title: "Собрать EPUB…", icon: "save", hint: "Ctrl+E", enabled: !!result && !loading },
+    { id: "report", title: "Сохранить отчёт о правках…", icon: "doc", hint: "", enabled: !!result && !loading },
     { id: "check", title: "Проверить EPUB…", icon: "shield", hint: "", enabled: !checkBusy && !fixBusy },
     { id: "fix", title: "Исправить (пересобрать)", icon: "rotate", hint: "", enabled: fixable && !fix && !fixBusy },
     { id: "view:findings", title: "Раздел: Правки", icon: "list", hint: "1", enabled: !!result },
@@ -576,6 +624,8 @@
       openFile();
     } else if (id === "export") {
       exportEpub();
+    } else if (id === "report") {
+      exportReport();
     } else if (id === "check") {
       runEpubcheck();
     } else if (id === "fix") {
@@ -814,10 +864,13 @@
             {selectedRuleCount}
             {allRulesOn}
             {rulesPartial}
+            rulesSaved={!!result.ruleSetSaved}
             onToggleRule={toggleRule}
             onToggleAll={toggleAllRules}
             onSelectRule={selectRule}
             onClearFilter={() => (filterRule = null)}
+            onReport={exportReport}
+            onResetRules={resetRules}
           />
         {:else if view === "preview"}
           <PreviewView

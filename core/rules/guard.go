@@ -1,6 +1,9 @@
 package rules
 
-import "unicode"
+import (
+	"strings"
+	"unicode"
+)
 
 // guardedRules lists the rules that may rewrite words. Their output is checked
 // per text run so a heuristic edit cannot mangle a larger fragment.
@@ -39,11 +42,11 @@ func guardAccept(before, after string) bool {
 	if len(bt) == 0 {
 		return len(at) == 0
 	}
-	changed := tokenDistance(bt, at)
 	limit := len(runes) / 60
 	if limit < 1 {
 		limit = 1
 	}
+	changed := tokenDistance(bt, at, limit)
 	if changed > limit {
 		return false
 	}
@@ -101,34 +104,89 @@ func tokens(s string) []string {
 	return out
 }
 
-// tokenDistance returns the token-level edit distance (insert/delete/replace).
-// Runs are short (a text run, not a chapter), so the quadratic table is fine.
-func tokenDistance(a, b []string) int {
-	prev := make([]int, len(b)+1)
-	cur := make([]int, len(b)+1)
-	for j := range prev {
+// tokenDistance returns the token-level edit distance (insert/delete/replace),
+// where merging two tokens into one (a line-break hyphenation joined by the
+// dehyph rule: "сло-" + "во" → "слово") counts as a single edit. It returns
+// limit+1 as soon as the distance is known to exceed limit.
+//
+// Only a diagonal band of width 2*limit+1 can participate in a path costing at
+// most limit edits, so a long paragraph stays O(n*limit) in time and O(n) in
+// memory instead of building a full quadratic table.
+func tokenDistance(a, b []string, limit int) int {
+	if limit < 0 {
+		limit = 0
+	}
+	n, m := len(a), len(b)
+	inf := limit + 1
+	if n-m > limit || m-n > limit {
+		return inf
+	}
+	get := func(row []int, rowIdx, j int) int {
+		if j < 0 || j > m || j < rowIdx-limit || j > rowIdx+limit {
+			return inf
+		}
+		return row[j]
+	}
+
+	cur := make([]int, m+1)
+	prev := make([]int, m+1)
+	prev2 := make([]int, m+1)
+	for j := 0; j <= limit && j <= m; j++ {
 		prev[j] = j
 	}
-	for i := 1; i <= len(a); i++ {
-		cur[0] = i
-		for j := 1; j <= len(b); j++ {
-			cost := 1
-			if a[i-1] == b[j-1] {
-				cost = 0
-			}
-			cur[j] = min3(prev[j]+1, cur[j-1]+1, prev[j-1]+cost)
+	for i := 1; i <= n; i++ {
+		lo, hi := 0, m
+		if i-limit > lo {
+			lo = i - limit
 		}
-		prev, cur = cur, prev
+		if i+limit < hi {
+			hi = i + limit
+		}
+		rowMin := inf
+		for j := lo; j <= hi; j++ {
+			best := inf
+			if v := get(prev, i-1, j); v < inf && v+1 < best { // delete
+				best = v + 1
+			}
+			if j > lo { // insert; cells outside the band are inf
+				if v := cur[j-1]; v < inf && v+1 < best {
+					best = v + 1
+				}
+			}
+			if j > 0 {
+				cost := 1
+				if a[i-1] == b[j-1] {
+					cost = 0
+				}
+				if v := get(prev, i-1, j-1); v < inf && v+cost < best { // replace / match
+					best = v + cost
+				}
+				// Join: two adjacent tokens become one (dehyph drops the hyphen + space).
+				if i >= 2 && joinMatches(a[i-2], a[i-1], b[j-1]) {
+					if v := get(prev2, i-2, j-1); v < inf && v+1 < best {
+						best = v + 1
+					}
+				}
+			}
+			if best > inf {
+				best = inf
+			}
+			cur[j] = best
+			if best < rowMin {
+				rowMin = best
+			}
+		}
+		if rowMin > limit {
+			return inf
+		}
+		prev2, prev, cur = prev, cur, prev2
 	}
-	return prev[len(b)]
+	return get(prev, n, m)
 }
 
-func min3(a, b, c int) int {
-	if b < a {
-		a = b
-	}
-	if c < a {
-		a = c
-	}
-	return a
+// joinMatches reports whether two source tokens joined by the dehyph rule
+// ("сло-" + "во" → "слово") equal the target token.
+func joinMatches(left, right, target string) bool {
+	joined := strings.TrimSuffix(left, "-") + right
+	return joined == target || left+right == target
 }

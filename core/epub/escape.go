@@ -6,9 +6,9 @@ import (
 )
 
 var (
-	// "­" (soft hyphen) is dropped here so a stray one in the source never
-	// reaches the reader and triggers a mid-word break.
-	textEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", "­", "")
+	// "\u00ad" (soft hyphen) is dropped here so a stray one in the source
+	// never reaches the reader and triggers a mid-word break.
+	textEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", "\u00ad", "")
 	attrEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;")
 )
 

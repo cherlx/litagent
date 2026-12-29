@@ -34,7 +34,7 @@ func waitLibraryIdle(t *testing.T, a *App) {
 	for {
 		rt := a.libraryRT()
 		rt.mu.Lock()
-		busy := rt.scanning || rt.importing || rt.converting
+		busy := rt.scanning || rt.importing || rt.converting || rt.deleting
 		rt.mu.Unlock()
 		if !busy {
 			return

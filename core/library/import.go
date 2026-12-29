@@ -94,7 +94,9 @@ func SafeName(s string, maxLen int) string {
 	return s
 }
 
-func cleanBookTitle(title string) string {
+// CleanBookTitle strips bracketed tags like "[litres]" or "{fb2}" and a
+// trailing "litres"/"ЛитРес" marker from a book title.
+func CleanBookTitle(title string) string {
 	out := metaTagRe.ReplaceAllString(title, " ")
 	out = strings.TrimSpace(out)
 	out = strings.TrimSuffix(out, "litres")
@@ -105,7 +107,7 @@ func cleanBookTitle(title string) string {
 // BookFileBase returns the title-derived base name for files in a book folder:
 // bracketed tags stripped, unsafe characters removed, fallback to source name.
 func BookFileBase(title, sourcePath string) string {
-	name := SafeName(cleanBookTitle(title), 120)
+	name := SafeName(CleanBookTitle(title), 120)
 	if name == "" {
 		name = SafeName(strings.TrimSuffix(filepath.Base(sourcePath), filepath.Ext(sourcePath)), 120)
 	}
@@ -256,7 +258,7 @@ func probeFile(path string) (probe, error) {
 }
 
 func normalizeIdentity(s string) string {
-	s = cleanBookTitle(s)
+	s = CleanBookTitle(s)
 	s = strings.ToLower(s)
 	s = strings.ReplaceAll(s, "ё", "е")
 	return strings.Join(strings.Fields(s), " ")

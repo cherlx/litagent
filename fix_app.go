@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,6 +9,7 @@ import (
 
 	"litagent/core/epub"
 	"litagent/core/epubcheck"
+	"litagent/core/library"
 	"litagent/core/model"
 	"litagent/core/rules"
 
@@ -56,19 +56,22 @@ func (a *App) FixEPUB(path string) error {
 // fixOutPath returns where the repaired EPUB is written: a book inside the
 // managed library is overwritten in place, any other file gets a sibling copy.
 func (a *App) fixOutPath(path string) string {
-	if root, err := a.libraryRoot(); err == nil && pathInsideRoot(root, path) {
-		return path
+	if root, err := a.libraryRoot(); err == nil {
+		if _, ok := library.ManagedBookDir(root, path); ok {
+			return path
+		}
 	}
 	return fixedPath(path)
 }
 
 // fixEPUB is the synchronous repair used by FixEPUB and by tests.
 func (a *App) fixEPUB(path, out string) (*FixEPUBResult, error) {
-	raw, err := os.ReadFile(path)
+	in, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
-	book, err := epub.Parse(bytes.NewReader(raw))
+	book, err := epub.Parse(in)
+	in.Close()
 	if err != nil {
 		return nil, err // includes epub.ErrDRMProtected
 	}
@@ -76,21 +79,18 @@ func (a *App) fixEPUB(path, out string) (*FixEPUBResult, error) {
 	rules.DefaultEngineFor(rules.DetectLang(book)).Run(book)
 	warnings := lintMessages(book)
 
-	var buf bytes.Buffer
-	if err := epub.Build(book, epub.Options{Version: version}, &buf); err != nil {
-		return nil, fmt.Errorf("сборка EPUB: %w", err)
-	}
-	if err := selfCheck(book, buf.Bytes()); err != nil {
+	raw, _, err := buildEPUB(book)
+	if err != nil {
 		return nil, err
 	}
-	if err := writeFileAtomic(out, buf.Bytes()); err != nil {
+	if err := writeFileAtomic(out, raw); err != nil {
 		return nil, err
 	}
 	a.refreshLibraryAfterWrite(out)
 
 	res := &FixEPUBResult{OutPath: out, Warnings: warnings}
-	// Re-check when the validator is available (lite builds may have no Java);
-	// a re-check failure must not discard the repaired file.
+	// Re-check when the validator is available (the embedded runtime can still
+	// fail to unpack); a re-check failure must not discard the repaired file.
 	if runner, err := locateFn(); err == nil {
 		if rep, err := epubcheck.Run(runner.Java, runner.Jar, out, 120*time.Second); err == nil {
 			res.After = rep

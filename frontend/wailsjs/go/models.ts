@@ -178,6 +178,36 @@ export namespace main {
 	        this.after = source["after"];
 	    }
 	}
+	export class LibraryDeleteDone {
+	    deleted: number;
+	    errors: string[];
+
+	    static createFrom(source: any = {}) {
+	        return new LibraryDeleteDone(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.deleted = source["deleted"];
+	        this.errors = source["errors"];
+	    }
+	}
+	export class LibraryDeleteFilesDone {
+	    deleted: number;
+	    booksRemoved: number;
+	    errors: string[];
+
+	    static createFrom(source: any = {}) {
+	        return new LibraryDeleteFilesDone(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.deleted = source["deleted"];
+	        this.booksRemoved = source["booksRemoved"];
+	        this.errors = source["errors"];
+	    }
+	}
 	export class LibraryStateView {
 	    root: string;
 	    books: library.Book[];
@@ -270,6 +300,7 @@ export namespace main {
 	    profile: string;
 	    processed: string;
 	    warnings: string[];
+	    ruleSetSaved: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new LoadResult(source);
@@ -288,6 +319,7 @@ export namespace main {
 	        this.profile = source["profile"];
 	        this.processed = source["processed"];
 	        this.warnings = source["warnings"];
+	        this.ruleSetSaved = source["ruleSetSaved"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

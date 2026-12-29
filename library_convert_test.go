@@ -28,6 +28,15 @@ func writeMinimalFB2(t *testing.T, path, title string) {
 	}
 }
 
+func TestCleanLibraryPaths(t *testing.T) {
+	dir := t.TempDir()
+	first := filepath.Join(dir, "Book.fb2")
+	got := cleanLibraryPaths([]string{"  ", first, first, strings.ToUpper(first), filepath.Join(dir, ".", "Book.fb2")})
+	if len(got) != 1 || got[0] != cleanAbs(first) {
+		t.Fatalf("cleanLibraryPaths = %v, want [%s]", got, cleanAbs(first))
+	}
+}
+
 func TestConvertFB2ToEPUBWritesNextToSourceAndRefusesOverwrite(t *testing.T) {
 	oldVersion := version
 	version = "v1.7.0"
@@ -89,6 +98,70 @@ func TestConvertFB2ToEPUBRejectsBrokenFile(t *testing.T) {
 	}
 	if _, _, err := convertFB2ToEPUB(context.Background(), src); err == nil {
 		t.Fatal("expected error")
+	}
+}
+
+func TestLibraryConvertRejectsPathsOutsideIndex(t *testing.T) {
+	a, root := setupLibrary(t)
+	if _, err := a.LibraryState(); err != nil {
+		t.Fatalf("LibraryState: %v", err)
+	}
+	outsideDir := t.TempDir()
+	outside := filepath.Join(outsideDir, "outside.fb2")
+	writeMinimalFB2(t, outside, "Внешняя")
+	stray := filepath.Join(root, "stray.fb2")
+	writeMinimalFB2(t, stray, "В корне")
+
+	if err := a.LibraryConvert([]string{outside, stray}); err != nil {
+		t.Fatalf("LibraryConvert: %v", err)
+	}
+	waitLibraryIdle(t, a)
+	for _, dir := range []string{outsideDir, root} {
+		matches, err := filepath.Glob(filepath.Join(dir, "*.epub"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(matches) != 0 {
+			t.Errorf("conversion wrote outside the managed library: %v", matches)
+		}
+	}
+	for _, p := range []string{outside, stray} {
+		if _, err := os.Stat(p); err != nil {
+			t.Errorf("source %s was removed: %v", p, err)
+		}
+	}
+}
+
+func TestLibraryConvertFailsClosedWhenIndexIsUnavailable(t *testing.T) {
+	a, _ := setupLibrary(t)
+	srcDir := t.TempDir()
+	src := filepath.Join(srcDir, "source.fb2")
+	writeMinimalFB2(t, src, "Книга без индекса")
+	if err := a.LibraryImport([]string{src}); err != nil {
+		t.Fatal(err)
+	}
+	st := waitLibrary(t, a, func(s *LibraryStateView) bool { return len(s.Books) == 1 })
+	waitLibraryIdle(t, a)
+	fb2Path := st.Books[0].Formats[0].Path
+	bookDir := st.Books[0].Path
+
+	idx := filepath.Join(library.DefaultDir(), "index.json")
+	if err := os.Remove(idx); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(idx, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.LibraryConvert([]string{fb2Path}); err != nil {
+		t.Fatalf("LibraryConvert start: %v", err)
+	}
+	waitLibraryIdle(t, a)
+	matches, err := filepath.Glob(filepath.Join(bookDir, "*.epub"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(matches) != 0 {
+		t.Fatalf("conversion proceeded without a fresh index: %v", matches)
 	}
 }
 

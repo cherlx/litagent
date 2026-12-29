@@ -205,7 +205,7 @@ func TestNoEmbeddedCSS(t *testing.T) {
 	// be shipped: the reader's own typography applies.
 	book := &model.Book{Bodies: []*model.Body{{Sections: []*model.Section{{
 		Content: []model.Block{&model.Paragraph{Inlines: []model.Inline{
-			&model.Text{Value: "к­ак"},
+			&model.Text{Value: "к\u00adак"},
 		}}},
 	}}}}}
 	files := readEPUB(t, book)

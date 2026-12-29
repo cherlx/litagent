@@ -140,20 +140,27 @@ func TestExportDefaultBase(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "library")
 	bookDir := filepath.Join(root, "Автор", "Книга (1)")
 	outside := filepath.Join(t.TempDir(), "source.fb2")
-	cases := []struct{ name, title, src, want string }{
-		{"library epub keeps its base", "Другое название", filepath.Join(bookDir, "Моя книга.epub"), "Моя книга"},
-		{"library fb2 gets the shared base", "Другое название", filepath.Join(bookDir, "Моя книга.fb2"), "Моя книга"},
-		{"leftover fixed suffix is stripped", "Другое", filepath.Join(bookDir, "Моя книга.litagent-fixed.epub"), "Моя книга"},
-		{"outside library keeps the title rule", "Книга [litres]", outside, "Книга"},
+	cases := []struct {
+		name, title, src, want string
+		edited                 bool
+	}{
+		{"library epub keeps its base", "Другое название", filepath.Join(bookDir, "Моя книга.epub"), "Моя книга", false},
+		{"library fb2 gets the shared base", "Другое название", filepath.Join(bookDir, "Моя книга.fb2"), "Моя книга", false},
+		{"leftover fixed suffix is stripped", "Другое", filepath.Join(bookDir, "Моя книга.litagent-fixed.epub"), "Моя книга", false},
+		{"outside library keeps the title rule", "Книга [litres]", outside, "Книга", false},
+		{"edited library title wins", "Новое название", filepath.Join(bookDir, "Моя книга.epub"), "Новое название", true},
+		{"edited library fb2 title wins", "Новое название [litres]", filepath.Join(bookDir, "Моя книга.fb2"), "Новое название", true},
+		{"edited outside title wins", "Новое: название", outside, "Новое название", true},
+		{"edited title is sanitized", "  Книга: часть 1?  ", filepath.Join(bookDir, "Моя книга.epub"), "Книга часть 1", true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := exportDefaultBase(c.title, c.src, root); got != c.want {
+			if got := exportDefaultBase(c.title, c.src, root, c.edited); got != c.want {
 				t.Errorf("exportDefaultBase = %q, want %q", got, c.want)
 			}
 		})
 	}
-	if got := exportDefaultBase("Книга", filepath.Join(root, "Автор", "Книга (1)", "x.fb2"), ""); got != "Книга" {
+	if got := exportDefaultBase("Книга", filepath.Join(root, "Автор", "Книга (1)", "x.fb2"), "", false); got != "Книга" {
 		t.Errorf("empty root = %q, want title-based name", got)
 	}
 }
@@ -209,11 +216,47 @@ func TestFixLibraryEPUBOverwritesInPlace(t *testing.T) {
 	}
 }
 
-// Files outside the library keep the non-destructive sibling copy.
+// Files outside the managed book layout keep the non-destructive sibling copy,
+// even when they happen to live inside the library root.
 func TestFixOutPathOutsideLibrary(t *testing.T) {
-	a, _ := setupLibrary(t)
-	in := filepath.Join(t.TempDir(), "book.epub")
-	if got, want := a.fixOutPath(in), fixedPath(in); got != want {
-		t.Fatalf("fixOutPath = %q, want %q", got, want)
+	a, root := setupLibrary(t)
+	for _, in := range []string{
+		filepath.Join(t.TempDir(), "book.epub"),
+		filepath.Join(root, "book.epub"),
+		filepath.Join(root, "Автор", "book.epub"),
+	} {
+		if got, want := a.fixOutPath(in), fixedPath(in); got != want {
+			t.Errorf("fixOutPath(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// Exporting a stray EPUB that merely lies inside the library root must not
+// trash other EPUB files in its folder.
+func TestExportStrayLibraryRootFileKeepsSiblingEPUBs(t *testing.T) {
+	stubTrash(t)
+	a, root := setupLibrary(t)
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	source := writeSampleEPUB(t, root, "source.epub")
+	sibling := writeSampleEPUB(t, root, "keep.epub")
+	if _, err := a.loadPath(source); err != nil {
+		t.Fatalf("loadPath: %v", err)
+	}
+	if err := a.SetMetadata(MetaEdit{Title: "Новое название"}); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(root, a.exportDefaultFilename(a.book, a.path))
+	if filepath.Base(out) != "Новое название.epub" {
+		t.Fatalf("stray file must use the title-based export name, got %q", filepath.Base(out))
+	}
+	if _, err := a.exportTo(out); err != nil {
+		t.Fatalf("exportTo: %v", err)
+	}
+	for _, p := range []string{source, sibling, out} {
+		if _, err := os.Stat(p); err != nil {
+			t.Errorf("%s must remain after export: %v", p, err)
+		}
 	}
 }

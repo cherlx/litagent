@@ -1,7 +1,6 @@
 package epub
 
 import (
-	"archive/zip"
 	"bytes"
 	"encoding/xml"
 	"io"
@@ -18,7 +17,7 @@ import (
 // titles only in navigation and as role="heading" spans, not as <h1>…<h6>.
 // The labels are used as a fallback for sections whose title could not be
 // recovered from the document itself.
-func parseNavTitles(zr *zip.Reader, opf *OPF, opfDir string) map[string]string {
+func parseNavTitles(ez *epubZip, opf *OPF, opfDir string) (map[string]string, error) {
 	titles := map[string]string{}
 	var navPath, ncxPath string
 	for _, it := range opf.Manifest.Items {
@@ -35,20 +34,28 @@ func parseNavTitles(zr *zip.Reader, opf *OPF, opfDir string) map[string]string {
 	}
 
 	if navPath != "" {
-		if data, ok := readZipEntry(zr, navPath); ok {
+		data, ok, err := ez.readEntry(navPath)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
 			for _, e := range parseNavXHTML(data) {
 				addNavTitle(titles, navPath, e.href, e.label)
 			}
 		}
 	}
 	if ncxPath != "" {
-		if data, ok := readZipEntry(zr, ncxPath); ok {
+		data, ok, err := ez.readEntry(ncxPath)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
 			for _, e := range parseNCX(data) {
 				addNavTitle(titles, ncxPath, e.href, e.label)
 			}
 		}
 	}
-	return titles
+	return titles, nil
 }
 
 func hasProperty(props, want string) bool {

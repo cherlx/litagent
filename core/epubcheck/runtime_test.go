@@ -1,5 +1,3 @@
-//go:build epubcheck
-
 package epubcheck
 
 import (
@@ -14,7 +12,7 @@ import (
 )
 
 // TestBundledRuntime builds a book and validates it with the embedded JRE and
-// epubcheck.jar, proving the full build needs no system Java.
+// epubcheck.jar, proving the build needs no system Java.
 func TestBundledRuntime(t *testing.T) {
 	if len(bundled) == 0 {
 		t.Fatal("runtime not embedded; run scripts/prepare-epubcheck-runtime.ps1")

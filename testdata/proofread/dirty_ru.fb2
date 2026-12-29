@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">
+  <description>
+    <title-info>
+      <genre>prose</genre>
+      <author>
+        <first-name>Иван</first-name>
+        <last-name>Тестов</last-name>
+      </author>
+      <translator>
+        <first-name>Пётр</first-name>
+        <last-name>Переводчиков</last-name>
+      </translator>
+      <book-title>Грязная книга</book-title>
+      <annotation>
+        <p>Аннотация без концевого знака</p>
+      </annotation>
+      <keywords>тест, правила, опечатки</keywords>
+      <date value="2026">2026</date>
+      <coverpage>
+        <image l:href="#cover.jpg"/>
+      </coverpage>
+      <lang>ru</lang>
+      <src-lang>ru</src-lang>
+      <sequence name="Проверка" number="1"/>
+    </title-info>
+    <document-info>
+      <author>
+        <nickname>tester</nickname>
+      </author>
+      <program-used>litagent e2e</program-used>
+      <date value="2026-12-29">2026</date>
+      <id>e2e-dirty-ru</id>
+      <version>1.0</version>
+    </document-info>
+    <publish-info>
+      <book-name>Грязная книга</book-name>
+      <publisher>Тестовое издательство</publisher>
+      <city>Москва</city>
+      <year>2026</year>
+      <isbn>978-5-00000-000-1</isbn>
+    </publish-info>
+  </description>
+  <body>
+    <title>
+      <p>Грязная книга</p>
+    </title>
+    <epigraph>
+      <p>Эпиграф без ошибок.</p>
+    </epigraph>
+    <section id="ch1">
+      <title>
+        <p>Глава первая</p>
+      </title>
+      <epigraph>
+        <p>Эпиграф главы.</p>
+      </epigraph>
+      <p>Сло&#173;во и зде&#8203;сь с  двойным   пробелом и cказал громко.</p>
+      <p>Он сказал "привет" и "да "точно" верно"...</p>
+      <p>- Привет, — сказал он.</p>
+      <p>-Привет!</p>
+      <p>Тут да,нет и слово , знак.</p>
+      <p>( текст ) и « цитата ».</p>
+      <p>Это (1917)год и «Да»сказал.</p>
+      <p>Он - я, а он – я.</p>
+      <p>Это что--то странное.</p>
+      <p>В 1941-1945 годах д'Артаньян читал...</p>
+      <p>Знаки: (c) 2020, (r), (tm) и да,, нет.</p>
+      <p>Этот сло- во и А. С. Пушкин, и т. д., то есть т. е. вот.</p>
+      <p>Скидка 5 % и № 7, вес 5 кг, это 2024 г. точно.</p>
+      <p>Ну . . . ладно, и в лесу.</p>
+      <p>Это <strong>важный</strong> и <emphasis>очень важный</emphasis> текст с <sub>нижним</sub> и <sup>верхним</sup> индексом<a l:href="#note1" type="note">[1]</a>.</p>
+      <image l:href="#pic.png"/>
+      <image l:href="#nope.png"/>
+      <cite>
+        <p>Цитата из письма.</p>
+        <text-author>Автор письма</text-author>
+      </cite>
+      <table>
+        <tr>
+          <th>Столбец</th>
+          <th>Значение</th>
+        </tr>
+        <tr>
+          <td>Первая</td>
+          <td>Вторая</td>
+        </tr>
+      </table>
+      <p>Подробности на <a l:href="https://example.com/book">сайте автора</a> и вторая сноска<a l:href="#note2" type="note">[2]</a>.</p>
+      <section id="ch1-1">
+        <title>
+          <p>Раздел первый</p>
+        </title>
+        <p>Вложенный раздел книги.</p>
+      </section>
+    </section>
+    <section id="ch2">
+      <title>
+        <p>Глава вторая</p>
+      </title>
+      <poem>
+        <stanza>
+          <v>Строка раз</v>
+          <v>Строка два</v>
+        </stanza>
+      </poem>
+      <p>ЭтотСлипшийся текст без точки</p>
+    </section>
+  </body>
+  <body name="notes">
+    <section id="note1">
+      <title>
+        <p>1</p>
+      </title>
+      <p>Текст сноски.</p>
+    </section>
+    <section id="note2">
+      <title>
+        <p>2</p>
+      </title>
+      <p>Вторая сноска.</p>
+    </section>
+  </body>
+  <binary id="cover.jpg" content-type="image/jpeg">/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCAABAAEDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD8qqKKKAP/2Q==</binary>
+  <binary id="pic.png" content-type="image/png">iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2nWQAAAAASUVORK5CYII=</binary>
+</FictionBook>

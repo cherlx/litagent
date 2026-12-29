@@ -5,11 +5,18 @@ frontend/dist
 # Build artifacts
 out.epub
 *.epub
+dist
+
+# Playwright output
+frontend/test-results
+frontend/playwright-report
+frontend/blob-report
 
 # Test / sample books (copyrighted, not for distribution)
 *.fb2
 # The hand-made fixture is ours and is committed; real books stay ignored.
 !core/fb2/testdata/sample.fb2
+!testdata/proofread/*.fb2
 
 # Local planning notes (not for the repo)
 plans/

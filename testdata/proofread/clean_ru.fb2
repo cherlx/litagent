@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">
+  <description>
+    <title-info>
+      <genre>prose</genre>
+      <author>
+        <first-name>Иван</first-name>
+        <last-name>Тестов</last-name>
+      </author>
+      <book-title>Чистая книга</book-title>
+      <lang>ru</lang>
+      <src-lang>ru</src-lang>
+    </title-info>
+    <document-info>
+      <author>
+        <nickname>tester</nickname>
+      </author>
+      <program-used>litagent e2e</program-used>
+      <date value="2026-12-29">2026</date>
+      <id>e2e-clean-ru</id>
+      <version>1.0</version>
+    </document-info>
+  </description>
+  <body>
+    <title>
+      <p>Чистая книга</p>
+    </title>
+    <section id="ch1">
+      <title>
+        <p>Глава первая</p>
+      </title>
+      <p>Утром&#160;мы вышли к&#160;реке. День был тихий, и&#160;солнце светило ярко.</p>
+      <p>Москва&#160;— столица России. В&#160;1941–1945 годах шла война.</p>
+      <p>Он сказал: «Всё будет хорошо». В&#160;ответ она улыбнулась.</p>
+      <p>А.&#160;С.&#160;Пушкин и&#160;М.&#160;Ю.&#160;Лермонтов писали стихи, и&#160;т.&#160;д.</p>
+      <p>Скидка 5&#160;% и&#160;№&#160;7, вес 5&#160;кг, это 2024&#160;г.</p>
+      <p>— Привет! Как&#160;дела?</p>
+      <p>— Хорошо, спасибо.</p>
+      <p>Д’Артаньян читал роман и&#160;слушал музыку.</p>
+    </section>
+  </body>
+</FictionBook>

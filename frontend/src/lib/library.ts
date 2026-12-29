@@ -90,7 +90,43 @@ export type SliceKey =
   | "processed"
   | "unprocessed";
 
-export type SortKey = "title" | "author" | "series" | "mtime" | "added" | "size";
+export type SortKey = "title" | "author" | "series" | "format" | "processed" | "lang" | "size" | "mtime" | "added";
+export type SortDir = "asc" | "desc";
+export type SortSpec = { key: SortKey; dir: SortDir };
+
+export const SORT_KEYS: SortKey[] = ["title", "author", "series", "format", "processed", "lang", "size", "mtime", "added"];
+
+export const SORT_DEFAULT_DIR: Record<SortKey, SortDir> = {
+  title: "asc",
+  author: "asc",
+  series: "asc",
+  format: "asc",
+  processed: "desc",
+  lang: "asc",
+  size: "desc",
+  mtime: "desc",
+  added: "desc",
+};
+
+export function isSortKey(s: string): s is SortKey {
+  return (SORT_KEYS as string[]).includes(s);
+}
+
+/** Parses a persisted sort value ("size" or "size:asc" / "size:desc"). */
+export function parseSort(raw: string | null | undefined): SortSpec {
+  const parts = String(raw || "").split(":");
+  if (!isSortKey(parts[0])) return { key: "title", dir: SORT_DEFAULT_DIR.title };
+  const key = parts[0];
+  const dir: SortDir = parts[1] === "asc" || parts[1] === "desc" ? parts[1] : SORT_DEFAULT_DIR[key];
+  return { key, dir };
+}
+
+/** Serializes sort state for LibrarySetPrefs. */
+export function formatSort(spec: SortSpec): string {
+  return `${spec.key}:${spec.dir}`;
+}
+
+export type DeleteChoice = { mode: "all" | "formats"; kinds: string[] };
 
 export const SLICES: Record<SliceKey, { title: string; icon: string; tip: string }> = {
   all: { title: "Все книги", icon: "library", tip: "Все книги в библиотеке" },
@@ -155,6 +191,24 @@ export function formatLabels(b: LibBook): string[] {
   return (b.formats || []).map((f) => fmtLabel(f.format));
 }
 
+/** Stable sort key for the Format column: format names, alphabetically. */
+export function formatSortKey(b: LibBook): string {
+  return formatLabels(b)
+    .slice()
+    .sort((x, y) => x.localeCompare(y, "ru"))
+    .join("+")
+    .toLowerCase();
+}
+
+/** Sort key for the Processed column: processed (1) sorts above raw (0). */
+export function processedSortKey(b: LibBook): string {
+  if (!isProcessed(b)) return "0";
+  const f = (b.formats || []).find((x) => x.processed || x.processedVer);
+  const date = b.processedDate || f?.processedDate || "";
+  const ver = b.processedVer || f?.processedVer || "";
+  return `1|${date}|${ver}`;
+}
+
 export function isProcessed(b: LibBook): boolean {
   if (b.processed || b.processedVer) return true;
   return (b.formats || []).some((f) => !!(f.processed || f.processedVer));
@@ -165,6 +219,45 @@ export function processedTip(b: LibBook): string {
   const ver = b.processedVer || f?.processedVer || "litagent";
   const date = b.processedDate || f?.processedDate || "";
   return date ? `Обработано в litagent ${ver} · ${date}` : `Обработано в litagent ${ver}`;
+}
+
+/** Sorts library books by a column key and direction; ties fall back to title/id. */
+export function sortBooks(list: LibBook[], key: SortKey, dir: SortDir): LibBook[] {
+  const sign = dir === "asc" ? 1 : -1;
+  const arr = list.slice();
+  arr.sort((a, b) => {
+    let c = 0;
+    switch (key) {
+      case "author":
+        c = authorOf(a).localeCompare(authorOf(b), "ru");
+        break;
+      case "series":
+        c = (a.series || "яяя").localeCompare(b.series || "яяя", "ru") ||
+          (Number(a.seriesNum) || 0) - (Number(b.seriesNum) || 0);
+        break;
+      case "format":
+        c = formatSortKey(a).localeCompare(formatSortKey(b), "ru");
+        break;
+      case "processed":
+        c = processedSortKey(a).localeCompare(processedSortKey(b), "ru");
+        break;
+      case "lang":
+        c = (a.lang || "").localeCompare(b.lang || "", "ru");
+        break;
+      case "size":
+        c = (Number(a.size) || 0) - (Number(b.size) || 0);
+        break;
+      case "mtime":
+      case "added":
+        c = (Number(a.modTime) || 0) - (Number(b.modTime) || 0);
+        break;
+      default:
+        c = a.title.localeCompare(b.title, "ru");
+    }
+    if (c !== 0) return c * sign;
+    return a.title.localeCompare(b.title, "ru") || a.id.localeCompare(b.id);
+  });
+  return arr;
 }
 
 export function fmtSize(bytes: number): string {

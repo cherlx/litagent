@@ -5,13 +5,13 @@
 - Назначение: валидация EPUB 3.3 (кнопка «Проверить EPUB…»).
 - Лицензия: BSD-3-Clause, © W3C / IDPF.
 - Источник: https://github.com/w3c/epubcheck
-- Поставляется только в full-сборке (`-tags epubcheck`), в каталоге
+- Встроен в exe (единственная сборка), в каталоге
   `core/epubcheck/epubcheck-runtime.zip`: `epubcheck/epubcheck.jar`, `lib/`,
   `licenses/`, `LICENSE.txt`, `THIRD-PARTY.txt`.
 
 ## OpenJDK (jlink runtime)
 
-- Назначение: JRE для запуска EPUBCheck в full-сборке.
+- Назначение: JRE для запуска встроенного EPUBCheck.
 - Лицензия: GPLv2 with Classpath Exception.
 - Источник: https://openjdk.org (сборка Temurin/локальный JDK через `jlink`).
 - Исходный код: https://github.com/openjdk/jdk

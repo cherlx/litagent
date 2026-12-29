@@ -37,6 +37,7 @@ type libraryRuntime struct {
 	importCancel  context.CancelFunc
 	converting    bool
 	convertCancel context.CancelFunc
+	deleting      bool
 
 	// scanMu serializes every LoadEntries → Scan → SaveEntries sequence so
 	// concurrent scans cannot overwrite each other's index updates.
@@ -268,7 +269,7 @@ func (a *App) LibraryPickImportFolder() (string, error) {
 func (a *App) LibraryImport(paths []string) error {
 	rt := a.libraryRT()
 	rt.mu.Lock()
-	if rt.scanning || rt.importing || rt.converting {
+	if rt.scanning || rt.importing || rt.converting || rt.deleting {
 		rt.mu.Unlock()
 		return fmt.Errorf("библиотека сейчас занята — дождитесь окончания операции")
 	}
@@ -356,8 +357,8 @@ func (a *App) LibraryRescan() error {
 	if rt.scanning {
 		return fmt.Errorf("сканирование уже идёт")
 	}
-	if rt.importing || rt.converting {
-		return fmt.Errorf("дождитесь окончания импорта или конвертации")
+	if rt.importing || rt.converting || rt.deleting {
+		return fmt.Errorf("дождитесь окончания импорта, конвертации или удаления")
 	}
 	store := rt.ensureStoreLocked()
 	root, err := rt.resolveRootLocked()
@@ -386,7 +387,7 @@ func (a *App) LibraryRescan() error {
 func (a *App) LibraryRefresh() (bool, error) {
 	rt := a.libraryRT()
 	rt.mu.Lock()
-	if rt.scanning || rt.importing || rt.converting {
+	if rt.scanning || rt.importing || rt.converting || rt.deleting {
 		rt.mu.Unlock()
 		return false, nil
 	}
@@ -420,6 +421,53 @@ func (a *App) refreshLibraryAfterWrite(path string) {
 	if ok && done.Added+done.Removed+done.Updated > 0 {
 		a.emitLibraryEvent(eventLibraryChanged, done)
 	}
+}
+
+// pathKey normalizes a path for case-insensitive comparisons and map keys.
+func pathKey(p string) string {
+	return strings.ToLower(cleanAbs(p))
+}
+
+// cleanLibraryPaths trims, absolutizes and deduplicates paths from the UI.
+func cleanLibraryPaths(paths []string) []string {
+	seen := make(map[string]bool, len(paths))
+	out := make([]string, 0, len(paths))
+	for _, p := range paths {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			continue
+		}
+		abs := cleanAbs(p)
+		key := pathKey(abs)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		out = append(out, abs)
+	}
+	return out
+}
+
+// scanLibraryBooks refreshes the library index and returns its books keyed by
+// normalized folder path. Unlike a quiet scan it reports index failures to the
+// caller, so destructive and write operations can fail closed.
+func (a *App) scanLibraryBooks(store *library.Store, root string) (map[string]library.Book, error) {
+	done, ok := a.runLibraryScan(context.Background(), store, root, false, nil)
+	if !ok {
+		if done.Error != "" {
+			return nil, fmt.Errorf("обновить индекс библиотеки: %s", done.Error)
+		}
+		return nil, fmt.Errorf("не удалось обновить индекс библиотеки")
+	}
+	entries, err := store.LoadEntries(root)
+	if err != nil {
+		return nil, fmt.Errorf("прочитать индекс библиотеки: %w", err)
+	}
+	known := make(map[string]library.Book)
+	for _, b := range library.Aggregate(entries) {
+		known[pathKey(b.Path)] = b
+	}
+	return known, nil
 }
 
 // pathInsideRoot reports whether path is root itself or lies below it.
@@ -530,7 +578,7 @@ func (a *App) runLibraryScan(ctx context.Context, store *library.Store, root str
 func (a *App) LibraryChangeRoot() (string, error) {
 	rt := a.libraryRT()
 	rt.mu.Lock()
-	if rt.scanning || rt.importing || rt.converting {
+	if rt.scanning || rt.importing || rt.converting || rt.deleting {
 		rt.mu.Unlock()
 		return "", fmt.Errorf("дождитесь окончания текущей операции")
 	}

@@ -246,9 +246,10 @@ OEBPS/images/…
    парсером и сравнивается с моделью по числу абзацев и noteref. Расхождение — ошибка,
    файл не пишется.
 3. **EPUBCheck 5.3.0** (официальный валидатор, эталон EPUB 3.3) — кнопка
-   «Проверить EPUB…». В full-сборке JRE и epubcheck.jar вшиты в exe (`-tags epubcheck`,
-   распаковка в `%LOCALAPPDATA%\litagent\runtime\5.3.0`); в lite-сборке ищется
-   системный `java` + `epubcheck.jar` (`LITAGENT_EPUBCHECK`, `tools/epubcheck/`).
+   «Проверить EPUB…». JRE и epubcheck.jar всегда вшиты в exe (сборка одна,
+   распаковка в `%LOCALAPPDATA%\litagent\runtime\5.3.0`); если встроенный runtime
+   не распаковался, как запасной вариант ищется системный `java` + `epubcheck.jar`
+   (`LITAGENT_EPUBCHECK`, `tools/epubcheck/`).
    Отчёт (`--json`) парсится в `[]epubcheck.Issue`. Проверка идёт в горутине,
    результат приходит событием — окно не замирает.
 4. **Исправление по отчёту** (`FixEPUB`): при найденных проблемах файл разбирается

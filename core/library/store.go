@@ -3,6 +3,7 @@ package library
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -75,12 +76,27 @@ func normalizeSettings(st Settings) Settings {
 	if st.View != "list" {
 		st.View = "grid"
 	}
-	switch st.Sort {
-	case "title", "author", "series", "mtime", "added", "size":
-	default:
+	if !validSortValue(st.Sort) {
 		st.Sort = "title"
 	}
 	return st
+}
+
+// validSortValue accepts a known sort column with an optional ":asc"/":desc"
+// direction suffix (e.g. "title", "size:asc", "mtime:desc").
+func validSortValue(s string) bool {
+	base, dir := s, ""
+	if i := strings.IndexByte(s, ':'); i >= 0 {
+		base, dir = s[:i], s[i+1:]
+		if dir != "asc" && dir != "desc" {
+			return false
+		}
+	}
+	switch base {
+	case "title", "author", "series", "format", "processed", "lang", "mtime", "added", "size":
+		return true
+	}
+	return false
 }
 
 func (s *Store) LoadSettings() (Settings, error) {
@@ -95,7 +111,9 @@ func (s *Store) LoadSettings() (Settings, error) {
 	}
 	st := defaultSettings()
 	if err := json.Unmarshal(raw, &st); err != nil {
-		return Settings{}, err
+		// Like rulesets.json, a damaged settings file must not brick the
+		// library: fall back to defaults and let the next save rewrite it.
+		return defaultSettings(), nil
 	}
 	return normalizeSettings(st), nil
 }
@@ -173,15 +191,16 @@ func IsLibraryRoot(root string) bool {
 	return err == nil && !fi.IsDir()
 }
 
-// DirIsEmpty reports whether the folder has no entries.
+// DirIsEmpty reports whether the folder has no entries. A missing or unreadable
+// folder is never treated as empty.
 func DirIsEmpty(root string) bool {
 	f, err := os.Open(root)
 	if err != nil {
 		return false
 	}
 	defer f.Close()
-	names, err := f.Readdirnames(1)
-	return err != nil || len(names) == 0
+	_, err = f.Readdirnames(1)
+	return err == io.EOF
 }
 
 func writeJSONAtomic(path string, v any) error {

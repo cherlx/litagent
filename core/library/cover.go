@@ -17,6 +17,10 @@ const (
 	thumbHeight = 300
 	coverWidth  = 600
 	coverHeight = 900
+
+	// maxCoverPixels bounds cover decoding so a tiny compressed image with
+	// huge dimensions cannot exhaust memory during a library scan.
+	maxCoverPixels = 40_000_000
 )
 
 // saveThumbnail decodes an embedded cover, fits it into a 200x300 JPEG and
@@ -31,6 +35,10 @@ func saveBookCover(data []byte, out string) bool {
 }
 
 func fitJPEG(data []byte, out string, width, height, quality int) bool {
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 || int64(cfg.Width)*int64(cfg.Height) > maxCoverPixels {
+		return false
+	}
 	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
 		return false

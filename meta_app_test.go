@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"litagent/core/epub"
+	"litagent/core/model"
 	"litagent/core/rules"
 )
 
@@ -28,37 +29,81 @@ func TestSplitName(t *testing.T) {
 	}
 }
 
-func TestSanitizeFilename(t *testing.T) {
+func TestCleanTitleTags(t *testing.T) {
 	cases := map[string]string{
-		"Волоколамское шоссе":          "Волоколамское шоссе",
-		`Имя: "под/раздел"`:            "Имя под раздел",
-		"Книга?*|<>":                   "Книга",
-		"  лишние   пробелы  ":         "лишние пробелы",
-		"точка в конце.":               "точка в конце",
+		"Волоколамское шоссе [litres]": "Волоколамское шоссе",
+		"Книга {fb2}":      "Книга",
+		"[Серия] Название": "Название",
+		"Просто название":  "Просто название",
+		"Название litres":  "Название",
 	}
+	a := NewApp()
 	for in, want := range cases {
-		if got := sanitizeFilename(in); got != want {
-			t.Errorf("sanitizeFilename(%q) = %q, want %q", in, got, want)
+		if got := a.CleanTitleTags(in); got != want {
+			t.Errorf("CleanTitleTags(%q) = %q, want %q", in, got, want)
 		}
-	}
-	// Tags are stripped before sanitising (as used for the export file name).
-	if got := sanitizeFilename(cleanMetaTitle("Война и мир [litres]")); got != "Война и мир" {
-		t.Errorf("filename from tagged title = %q", got)
 	}
 }
 
-func TestCleanMetaTitle(t *testing.T) {
-	cases := map[string]string{
-		"Волоколамское шоссе [litres]":  "Волоколамское шоссе",
-		"Книга {fb2}":                   "Книга",
-		"[Серия] Название":              "Название",
-		"Просто название":               "Просто название",
-		"Название litres":               "Название",
+func TestPersonFormatting(t *testing.T) {
+	ps := []model.Person{
+		{First: "Лев", Last: "Толстой"},
+		{First: " Иван ", Middle: "Петрович", Last: "Петров"},
+		{Nick: "tester"},
+		{First: " ", Nick: ""},
 	}
-	for in, want := range cases {
-		if got := cleanMetaTitle(in); got != want {
-			t.Errorf("cleanMetaTitle(%q) = %q, want %q", in, got, want)
-		}
+	if got := personDisplayName(ps[1]); got != "Иван Петрович Петров" {
+		t.Errorf("personDisplayName = %q", got)
+	}
+	if got := personDisplayName(ps[2]); got != "tester" {
+		t.Errorf("nick fallback = %q", got)
+	}
+	if got := personDisplayName(ps[3]); got != "" {
+		t.Errorf("empty person = %q", got)
+	}
+	if got, want := personsToText(ps), "Лев Толстой\nИван Петрович Петров\ntester"; got != want {
+		t.Errorf("personsToText = %q, want %q", got, want)
+	}
+}
+
+func TestAnnotationText(t *testing.T) {
+	book := &model.Book{Meta: model.Metadata{Annotation: []model.Block{
+		&model.Paragraph{Inlines: []model.Inline{
+			&model.Text{Value: "Первая "},
+			&model.Styled{Children: []model.Inline{&model.Text{Value: "строка"}}},
+		}},
+		&model.Subtitle{Inlines: []model.Inline{&model.Text{Value: "Подзаголовок"}}},
+	}}}
+	if got, want := annotationText(book), "Первая строка\nПодзаголовок"; got != want {
+		t.Errorf("annotationText = %q, want %q", got, want)
+	}
+	if got := annotationText(&model.Book{}); got != "" {
+		t.Errorf("empty annotation = %q", got)
+	}
+}
+
+func TestMetadataWrappers(t *testing.T) {
+	empty := NewApp()
+	if _, err := empty.GetMetadata(); err == nil {
+		t.Error("GetMetadata without a book: expected an error")
+	}
+	if got := empty.CleanTitleTags("Книга [litres]"); got != "Книга" {
+		t.Errorf("CleanTitleTags = %q", got)
+	}
+
+	a := NewApp()
+	if _, err := a.loadPath(sampleFB2); err != nil {
+		t.Fatalf("loadPath: %v", err)
+	}
+	meta, err := a.GetMetadata()
+	if err != nil {
+		t.Fatalf("GetMetadata: %v", err)
+	}
+	if meta.Title != "Пример книги" || meta.Authors != "Лев Толстой" {
+		t.Errorf("metadata = %+v", meta)
+	}
+	if meta.Annotation == "" || meta.Keywords == "" {
+		t.Errorf("annotation/keywords lost: %+v", meta)
 	}
 }
 

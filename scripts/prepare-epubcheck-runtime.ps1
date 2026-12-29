@@ -1,10 +1,10 @@
-# Builds core/epubcheck/epubcheck-runtime.zip: a jlink JRE + EPUBCheck.
-# Run this once before `wails build -tags epubcheck`.
+# Builds core/epubcheck/epubcheck-runtime.zip: a jlink JRE + EPUBCheck. This
+# runtime is embedded into every build (there is no lite variant), so run this
+# once before building or testing (scripts/build.ps1 does it automatically).
 #
 #   powershell -ExecutionPolicy Bypass -File scripts/prepare-epubcheck-runtime.ps1
 #
-# Requires a full JDK (JAVA_HOME or jlink on PATH). The result is gitignored;
-# the lite build does not need it.
+# Requires a full JDK (JAVA_HOME or jlink on PATH). The result is gitignored.
 
 param(
     [string]$EpubcheckVersion = "5.3.0",
@@ -27,18 +27,21 @@ if (-not $JdkHome) {
 $jlinkExe = Join-Path $JdkHome "bin\jlink.exe"
 if (-not (Test-Path $jlinkExe)) { throw "jlink.exe not found in $JdkHome" }
 
+# Pinned hashes; update together with $EpubcheckVersion. Refuse to download
+# an unpinned version so a typo or override cannot bypass verification.
+$expected = @{ "5.3.0" = "6c07e68584b2e2ce2f89fe06e1246dfead3eb36b46b340e7d93524f29dcff6c5" }
+if (-not $expected.ContainsKey($EpubcheckVersion)) {
+    throw "No pinned sha256 for EPUBCheck $EpubcheckVersion; add it before downloading"
+}
+
 $zip = Join-Path $work "epubcheck.zip"
 $url = "https://github.com/w3c/epubcheck/releases/download/v$EpubcheckVersion/epubcheck-$EpubcheckVersion.zip"
 Write-Host "Downloading $url"
 Invoke-WebRequest -Uri $url -OutFile $zip
 
-# Pinned hash for 5.3.0; update together with $EpubcheckVersion.
-$expected = @{ "5.3.0" = "6c07e68584b2e2ce2f89fe06e1246dfead3eb36b46b340e7d93524f29dcff6c5" }
-if ($expected.ContainsKey($EpubcheckVersion)) {
-    $actual = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
-    if ($actual -ne $expected[$EpubcheckVersion]) {
-        throw "sha256 mismatch: $actual"
-    }
+$actual = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+if ($actual -ne $expected[$EpubcheckVersion]) {
+    throw "sha256 mismatch: $actual"
 }
 
 Expand-Archive -Path $zip -DestinationPath $work -Force

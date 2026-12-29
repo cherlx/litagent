@@ -46,10 +46,14 @@ type App struct {
 
 	// Embedded library state (see library_app.go).
 	lib *libraryRuntime
+
+	// lastRun is the full result of the last rule run (see report.go): used
+	// by the Markdown report and the per-book ruleset/profile UI.
+	lastRun *runState
 }
 
-// Version returns the app's build version (see the package-level `version`
-// var in main.go), e.g. "v1.0.0", or "dev" for local/unversioned builds.
+// Version returns the app's release version (see the package-level `version`
+// var in main.go), a build date in YYYY.MM.DD format (e.g. "2026.12.29").
 func (a *App) Version() string {
 	return version
 }
@@ -108,6 +112,10 @@ type LoadResult struct {
 
 	// Warnings lists model-level defects that would hurt the built EPUB.
 	Warnings []string `json:"warnings"`
+
+	// RuleSetSaved is true when a per-book rule profile (some rules disabled)
+	// is stored for this book.
+	RuleSetSaved bool `json:"ruleSetSaved"`
 }
 
 // perRuleCap limits how many example findings of each rule are sent to the UI.
@@ -202,7 +210,8 @@ func (a *App) loadPath(path string) (*LoadResult, error) {
 }
 
 // Reload re-parses the open file and applies only the enabled rules. This is how
-// the UI reverts an entire rule: untick it and reload.
+// the UI reverts an entire rule: untick it and reload. The resulting disabled
+// set is remembered for this book (rulesets.json in the app data dir).
 func (a *App) Reload(enabled []string) (*LoadResult, error) {
 	a.mu.Lock()
 	path := a.path
@@ -210,7 +219,40 @@ func (a *App) Reload(enabled []string) (*LoadResult, error) {
 	if path == "" {
 		return nil, fmt.Errorf("файл не открыт")
 	}
-	return a.run(enabled)
+	res, err := a.run(enabled)
+	if err != nil {
+		return nil, err
+	}
+	on := make(map[string]bool, len(enabled))
+	for _, id := range enabled {
+		on[id] = true
+	}
+	var disabled []string
+	for _, m := range rules.CatalogFor(res.Profile) {
+		if !on[m.ID] {
+			disabled = append(disabled, m.ID)
+		}
+	}
+	if err := a.libraryStore().SaveRuleSet(a.ruleSetKey(path), disabled); err != nil {
+		return nil, fmt.Errorf("сохранить набор правил: %w", err)
+	}
+	res.RuleSetSaved = len(disabled) > 0
+	return res, nil
+}
+
+// ResetRuleSet forgets the saved per-book rule profile and reloads the open
+// file with every rule of its language profile enabled.
+func (a *App) ResetRuleSet() (*LoadResult, error) {
+	a.mu.Lock()
+	path := a.path
+	a.mu.Unlock()
+	if path == "" {
+		return nil, fmt.Errorf("файл не открыт")
+	}
+	if err := a.libraryStore().DeleteRuleSet(a.ruleSetKey(path)); err != nil {
+		return nil, fmt.Errorf("сбросить набор правил: %w", err)
+	}
+	return a.runWithDefaults()
 }
 
 // Export writes the corrected book to an EPUB chosen via a save dialog.
@@ -226,9 +268,7 @@ func (a *App) Export() (string, error) {
 	// falling back to the FB2 file name when the title is empty. The date and
 	// author are deliberately NOT in the file name: Send to Kindle uses the file
 	// name as the book title in the library.
-	title, _ := a.effectiveTitleAuthor(book)
-	root, _ := a.libraryRoot()
-	def := exportDefaultBase(title, path, root) + ".epub"
+	def := a.exportDefaultFilename(book, path)
 	out, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
 		Title:            "Сохранить EPUB",
 		DefaultFilename:  def,
@@ -250,23 +290,93 @@ func (a *App) Export() (string, error) {
 func (a *App) exportTo(out string) (string, error) {
 	a.mu.Lock()
 	book := a.book
+	path := a.path
 	a.mu.Unlock()
 	if book == nil {
 		return "", fmt.Errorf("нет открытой книги")
 	}
 	exportBook := a.prepareExportBook(book)
-	var buf bytes.Buffer
-	if err := epub.Build(exportBook, epub.Options{Version: version}, &buf); err != nil {
-		return "", fmt.Errorf("сборка EPUB: %w", err)
-	}
-	if err := selfCheck(exportBook, buf.Bytes()); err != nil {
+	raw, reparsed, err := buildEPUB(exportBook)
+	if err != nil {
 		return "", err
 	}
-	if err := writeFileAtomic(out, buf.Bytes()); err != nil {
+	if err := writeFileAtomic(out, raw); err != nil {
 		return "", err
 	}
+	// If a library book was exported under a new name into its own folder, the
+	// old EPUB is replaced (moved to trash) so the card keeps a single EPUB.
+	a.removeReplacedLibraryEPUBs(path, out)
+	residual := residualCounts(reparsed)
+	a.mu.Lock()
+	if a.lastRun != nil {
+		a.lastRun.residual = residual
+	}
+	a.mu.Unlock()
 	a.refreshLibraryAfterWrite(out)
 	return out, nil
+}
+
+// exportDefaultFilename returns the suggested save-dialog file name for Export.
+func (a *App) exportDefaultFilename(book *model.Book, path string) string {
+	title, _ := a.effectiveTitleAuthor(book)
+	_, edited := a.editedTitle(book)
+	root, _ := a.libraryRoot()
+	return exportDefaultBase(title, path, root, edited) + ".epub"
+}
+
+// editedTitle reports whether the user changed the metadata title and returns
+// the edited title when so. A title equal to the source title is not an edit.
+func (a *App) editedTitle(book *model.Book) (string, bool) {
+	orig := strings.TrimSpace(metaInfo(book).Title)
+	a.mu.Lock()
+	e := a.metaEdit
+	a.mu.Unlock()
+	if e != nil {
+		if t := strings.TrimSpace(e.Title); t != "" && t != orig {
+			return t, true
+		}
+	}
+	return orig, false
+}
+
+// removeReplacedLibraryEPUBs trashes old EPUB files in the same managed-library
+// book folder when a new export with another file name lands there. The just
+// written out file is kept. Trash failures are ignored: the export itself has
+// already succeeded and a leftover file is harmless.
+func (a *App) removeReplacedLibraryEPUBs(sourcePath, out string) {
+	if strings.TrimSpace(sourcePath) == "" {
+		return
+	}
+	root, err := a.libraryRoot()
+	if err != nil || strings.TrimSpace(root) == "" {
+		return
+	}
+	// Only a real managed-library book may have its sibling EPUBs replaced:
+	// a stray file that merely happens to live inside the library root must
+	// never trash other files in its folder.
+	srcDir, ok := library.ManagedBookDir(root, sourcePath)
+	if !ok {
+		return
+	}
+	outDir := cleanAbs(filepath.Dir(out))
+	if !pathInsideRoot(root, out) || !strings.EqualFold(cleanAbs(srcDir), outDir) {
+		return
+	}
+	entries, err := os.ReadDir(outDir)
+	if err != nil {
+		return
+	}
+	outAbs := cleanAbs(out)
+	for _, e := range entries {
+		if e.IsDir() || !strings.EqualFold(filepath.Ext(e.Name()), ".epub") {
+			continue
+		}
+		p := filepath.Join(outDir, e.Name())
+		if strings.EqualFold(cleanAbs(p), outAbs) {
+			continue
+		}
+		_ = deleteBookDir(p)
+	}
 }
 
 // exportBaseName returns the default EPUB base name (without extension):
@@ -278,9 +388,10 @@ func exportBaseName(title, sourcePath string) string {
 // exportDefaultBase returns the suggested EPUB base name for the save dialog.
 // A book opened from the managed library keeps its own file base, so the export
 // overwrites that book's EPUB instead of adding a second one, and an FB2 export
-// lands next to it under the shared base. Other files keep the title-based rule.
-func exportDefaultBase(title, sourcePath, libraryRoot string) string {
-	if pathInsideRoot(libraryRoot, sourcePath) {
+// lands next to it under the shared base. When the user edited the metadata
+// title, the new title wins for every book. Other files keep the title-based rule.
+func exportDefaultBase(title, sourcePath, libraryRoot string, titleEdited bool) string {
+	if _, managed := library.ManagedBookDir(libraryRoot, sourcePath); !titleEdited && managed {
 		base := strings.TrimSuffix(filepath.Base(sourcePath), filepath.Ext(sourcePath))
 		const fixedSuffix = ".litagent-fixed"
 		if len(base) > len(fixedSuffix) && strings.EqualFold(base[len(base)-len(fixedSuffix):], fixedSuffix) {
@@ -293,22 +404,37 @@ func exportDefaultBase(title, sourcePath, libraryRoot string) string {
 	return exportBaseName(title, sourcePath)
 }
 
+// buildEPUB builds the book, runs the export self-check and returns the EPUB
+// bytes together with the reparsed book. Nothing is written to disk here.
+func buildEPUB(book *model.Book) ([]byte, *model.Book, error) {
+	var buf bytes.Buffer
+	if err := epub.Build(book, epub.Options{Version: version}, &buf); err != nil {
+		return nil, nil, fmt.Errorf("сборка EPUB: %w", err)
+	}
+	reparsed, err := selfCheck(book, buf.Bytes())
+	if err != nil {
+		return nil, nil, err
+	}
+	return buf.Bytes(), reparsed, nil
+}
+
 // selfCheck re-parses the built EPUB and compares structure with the source
 // model: a mismatch means the export silently lost content, so the file is not
-// written at all.
-func selfCheck(book *model.Book, raw []byte) error {
+// written at all. On success it returns the reparsed book, so callers can scan
+// the built EPUB without parsing it again.
+func selfCheck(book *model.Book, raw []byte) (*model.Book, error) {
 	reparsed, err := epub.Parse(bytes.NewReader(raw))
 	if err != nil {
-		return fmt.Errorf("самопроверка: не удалось прочитать собранный EPUB: %w", err)
+		return nil, fmt.Errorf("самопроверка: не удалось прочитать собранный EPUB: %w", err)
 	}
 	gotSections, gotNoterefs := countBook(reparsed)
 	wantSections, wantNoterefs := countBook(book)
 	if gotSections != wantSections || gotNoterefs != wantNoterefs {
-		return fmt.Errorf(
+		return nil, fmt.Errorf(
 			"самопроверка не пройдена: абзацев %d (ожидалось %d), сносок %d (ожидалось %d); файл не записан",
 			gotSections, wantSections, gotNoterefs, wantNoterefs)
 	}
-	return nil
+	return reparsed, nil
 }
 
 // countBook counts text paragraphs and footnote references. Paragraphs are a
@@ -332,8 +458,7 @@ func countBook(book *model.Book) (paragraphs, noterefs int) {
 			}
 		}
 	}
-	var walkBlocks func([]model.Block)
-	walkBlocks = func(bs []model.Block) {
+	walkBlocks := func(bs []model.Block) {
 		for _, b := range bs {
 			if p, ok := b.(*model.Paragraph); ok {
 				if !epub.ParagraphKept(p) {
@@ -486,8 +611,23 @@ func (a *App) runInternal(enabled []string, defaults bool) (*LoadResult, error) 
 	warnings := lintMessages(book)
 
 	profile := rules.DetectLang(book)
+	savedRuleSet := false
 	if defaults {
 		enabled = rules.DefaultApplyIDsFor(profile)
+		if rs, ok, err := a.loadRuleSetFor(path); err == nil && ok {
+			off := make(map[string]bool, len(rs.Disabled))
+			for _, id := range rs.Disabled {
+				off[id] = true
+			}
+			filtered := make([]string, 0, len(enabled))
+			for _, id := range enabled {
+				if !off[id] {
+					filtered = append(filtered, id)
+				}
+			}
+			enabled = filtered
+			savedRuleSet = true
+		}
 	}
 	enabledSet := make(map[string]bool, len(enabled))
 	for _, id := range enabled {
@@ -495,13 +635,45 @@ func (a *App) runInternal(enabled []string, defaults bool) (*LoadResult, error) 
 	}
 	eng := rules.NewEngineForLang(profile, func(id string) bool { return enabledSet[id] })
 	findings := eng.Run(book)
+	guardRejected := eng.GuardRejected()
 
 	a.mu.Lock()
 	a.book = book
 	a.previewPages, a.previewTOC = buildPreviewPages(book)
+	a.lastRun = &runState{
+		path:          path,
+		profile:       profile,
+		findings:      findings,
+		warnings:      warnings,
+		enabled:       copyBoolMap(enabledSet),
+		guardRejected: guardRejected,
+	}
 	a.mu.Unlock()
 
-	return buildResult(path, book, profile, findings, enabledSet, eng.GuardRejected(), warnings), nil
+	res := buildResult(path, book, profile, findings, enabledSet, guardRejected, warnings)
+	res.RuleSetSaved = savedRuleSet
+	return res, nil
+}
+
+// ruleSetKey returns the book key used for rulesets.json.
+func (a *App) ruleSetKey(path string) string {
+	root, err := a.libraryRoot()
+	if err != nil {
+		root = ""
+	}
+	return bookKey(path, root)
+}
+
+func (a *App) loadRuleSetFor(path string) (library.RuleSet, bool, error) {
+	return a.libraryStore().LoadRuleSet(a.ruleSetKey(path))
+}
+
+func copyBoolMap(in map[string]bool) map[string]bool {
+	out := make(map[string]bool, len(in))
+	for k, v := range in {
+		out[k] = v
+	}
+	return out
 }
 
 // lintMessages converts model issues into the strings shown in the UI.

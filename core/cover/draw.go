@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/color"
 	"image/jpeg"
+	"io"
 	"os"
 	"strings"
 
@@ -71,12 +72,24 @@ func Generate(templatePath string, opts Options) ([]byte, string, error) {
 	return buf.Bytes(), "image/jpeg", nil
 }
 
+const maxTemplatePixels = 40_000_000
+
 func decodeImage(path string) (image.Image, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, fmt.Errorf("шаблон %s: %w", path, err)
 	}
 	defer f.Close()
+	cfg, _, err := image.DecodeConfig(f)
+	if err != nil {
+		return nil, fmt.Errorf("декод шаблона %s: %w", path, err)
+	}
+	if cfg.Width <= 0 || cfg.Height <= 0 || int64(cfg.Width)*int64(cfg.Height) > maxTemplatePixels {
+		return nil, fmt.Errorf("шаблон %s: слишком большое изображение", path)
+	}
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return nil, err
+	}
 	img, _, err := image.Decode(f)
 	if err != nil {
 		return nil, fmt.Errorf("декод шаблона %s: %w", path, err)

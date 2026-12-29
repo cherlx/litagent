@@ -11,6 +11,7 @@ import (
 	"compress/gzip"
 	"fmt"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"unicode"
@@ -63,7 +64,7 @@ func run(in, out string) error {
 	}
 	sort.Strings(words)
 
-	if err := os.MkdirAll("core/rules/dict", 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 		return err
 	}
 	of, err := os.Create(out)
@@ -71,14 +72,25 @@ func run(in, out string) error {
 		return err
 	}
 	defer of.Close()
-	gw, _ := gzip.NewWriterLevel(of, gzip.BestCompression)
+	gw, err := gzip.NewWriterLevel(of, gzip.BestCompression)
+	if err != nil {
+		return err
+	}
 	bw := bufio.NewWriter(gw)
 	for _, w := range words {
-		bw.WriteString(w)
-		bw.WriteByte('\n')
+		if _, err := bw.WriteString(w + "\n"); err != nil {
+			return err
+		}
 	}
-	bw.Flush()
-	gw.Close()
+	if err := bw.Flush(); err != nil {
+		return err
+	}
+	if err := gw.Close(); err != nil {
+		return err
+	}
+	if err := of.Close(); err != nil {
+		return err
+	}
 
 	fmt.Printf("wrote %d words to %s\n", len(words), out)
 	return nil
